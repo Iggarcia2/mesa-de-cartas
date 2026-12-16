@@ -33,12 +33,20 @@
     </div>
     <div class="light"></div>
     <p class="hint" id="hint">Tocá una carta de tu mano para jugarla</p>
+    <button class="playbtn" id="bPlayMode" type="button" aria-label="Entrar en modo En juego">
+      <svg class="ic-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      <svg class="ic-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+      <span>En juego</span>
+    </button>
   </section>
 
   <section class="screens" id="screens" aria-label="Pantallas de la interfaz"></section>
 
-  <aside class="panel">
+  <button class="ptab" id="ptab" type="button" aria-label="Mostrar el panel"><i></i><i></i><i></i></button>
+
+  <aside class="panel" id="panel">
     <header>
+      <button class="pin" id="bPin" type="button" title="Dejar el panel siempre a la vista">Fijar panel</button>
       <h1>Mesa de pruebas</h1>
       <p>Probá vistas, ambientaciones y animaciones para el juego de cartas.</p>
     </header>

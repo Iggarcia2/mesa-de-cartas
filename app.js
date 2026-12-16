@@ -1101,6 +1101,87 @@ window.addEventListener('pointermove', e => {
 });
 window.addEventListener('pointerup', () => { if (!drag) return; drag = null; stage.classList.remove('panning'); setTimeout(() => { dragged = false; }, 0); });
 
+/* ---------- Panel que se esconde y modo "En juego" ---------- */
+// En pantallas anchas con mouse, el panel se corre a la derecha cuando el cursor sale de él,
+// y vuelve al llevar el cursor al borde derecho o al tocar la pestañita.
+const panelEl = $('#panel'), ptab = $('#ptab'), bPin = $('#bPin'), bPlayMode = $('#bPlayMode');
+const wideMouse = matchMedia('(min-width: 901px) and (hover: hover)');
+let pinned = false;
+try { pinned = localStorage.getItem('mesaPanelFijo') === '1'; } catch (e) {}
+let hideTimer = 0;
+const overlayOn = () => body.classList.contains('overlay');
+function setOverlay() {
+  const on = body.classList.contains('playing') || (wideMouse.matches && !pinned);
+  body.classList.toggle('overlay', on);
+  if (!on) body.classList.remove('panel-open');
+  bPin.classList.toggle('on', pinned);
+  bPin.textContent = pinned ? 'Panel fijo' : 'Fijar panel';
+  requestAnimationFrame(fitStage);
+}
+function openPanel() { clearTimeout(hideTimer); body.classList.add('panel-open'); }
+function closePanel(ms = 350) {
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => {
+    // no cerrar mientras hay un desplegable abierto adentro del panel
+    if (panelEl.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
+    body.classList.remove('panel-open');
+  }, ms);
+}
+panelEl.addEventListener('pointerenter', openPanel);
+panelEl.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && overlayOn()) closePanel(); });
+window.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || !overlayOn() || body.classList.contains('panel-open')) return;
+  if (e.clientX >= innerWidth - 12) openPanel();
+});
+ptab.addEventListener('click', () => body.classList.contains('panel-open') ? body.classList.remove('panel-open') : openPanel());
+// en pantallas táctiles, tocar la mesa cierra el panel
+stage.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && overlayOn()) body.classList.remove('panel-open'); });
+$('#screens').addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && overlayOn()) body.classList.remove('panel-open'); });
+bPin.addEventListener('click', () => {
+  pinned = !pinned;
+  try { localStorage.setItem('mesaPanelFijo', pinned ? '1' : '0'); } catch (e) {}
+  setOverlay();
+  if (!pinned) openPanel();
+});
+(wideMouse.addEventListener ? wideMouse.addEventListener('change', setOverlay) : wideMouse.addListener(setOverlay));
+
+// Modo "En juego": pantalla completa, sin controles, solo la mesa con el tablero y la mano, como se vería jugando
+const docEl = document.documentElement;
+const fsActive = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+let vistaBefore = 'mesa';
+function enterPlay() {
+  vistaBefore = body.dataset.vista;
+  stopDemo();
+  if (body.dataset.vista !== 'mesa') $('#vistas button[data-vista="mesa"]').click();
+  if (!boardOn()) { $('#boardOn').checked = true; setBoard(true); }
+  body.classList.add('playing');
+  body.classList.remove('panel-open');
+  bPlayMode.setAttribute('aria-label', 'Salir del modo En juego');
+  bPlayMode.querySelector('span').textContent = 'Salir';
+  setOverlay();
+  const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+  if (req) { try { const p = req.call(docEl); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  if (!hand.length) gsap.delayedCall(.4, startGame);
+}
+function leavePlay() {
+  if (!body.classList.contains('playing')) return;
+  body.classList.remove('playing');
+  bPlayMode.setAttribute('aria-label', 'Entrar en modo En juego');
+  bPlayMode.querySelector('span').textContent = 'En juego';
+  if (fsActive()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  setOverlay();
+  if (vistaBefore !== 'mesa') $(`#vistas button[data-vista="${vistaBefore}"]`).click();
+}
+bPlayMode.addEventListener('pointerdown', e => e.stopPropagation());
+bPlayMode.addEventListener('click', e => { e.stopPropagation(); audio(); body.classList.contains('playing') ? leavePlay() : enterPlay(); });
+// si el navegador sale de pantalla completa (por ejemplo con Esc), se sale del modo también
+document.addEventListener('fullscreenchange', () => { if (!fsActive()) leavePlay(); });
+document.addEventListener('webkitfullscreenchange', () => { if (!fsActive()) leavePlay(); });
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && body.classList.contains('playing') && !fsActive()) leavePlay(); });
+
+setOverlay();
+if (overlayOn()) { openPanel(); closePanel(2500); }
+
 /* ---------- Inicio ---------- */
 build();
 applyCam();

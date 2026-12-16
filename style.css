@@ -526,3 +526,39 @@ body[data-vista="tablero"] .fboard,body[data-vista="tablero"] .zlabel{display:no
 .card.ambush .inner{box-shadow:0 0 0 3px #fff,0 0 26px 8px rgba(255,80,40,.85);border-radius:12px}
 .battle{position:absolute;left:0;top:0;width:90px;height:70px;margin:-35px 0 0 -45px;border-radius:50%;border:3px solid rgba(255,90,50,.9);box-shadow:0 0 18px 4px rgba(255,90,50,.6),inset 0 0 14px rgba(255,90,50,.5);pointer-events:none}
 .float.info,.float.coin,.float.no{width:auto;min-width:120px;margin-left:-70px}
+
+/* =========================================================
+   Panel que se esconde a la derecha y modo "En juego"
+   ========================================================= */
+.panel header{position:relative}
+.pin{float:right;margin:2px 0 6px 8px;min-height:32px;padding:4px 12px;border-radius:999px;border:1px solid #2f343c;background:#1b1f24;color:#aab1bb;font-size:13px;cursor:pointer}
+.pin.on{background:var(--accent);border-color:transparent;color:#111}
+@media (max-width:900px),(hover:none){.pin{display:none}}
+
+.ptab{display:none}
+body.overlay .app{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:100vh;height:100dvh}
+body.overlay .stage,body.overlay .screens{height:100vh;height:100dvh}
+body.overlay .panel{position:fixed;top:0;right:0;bottom:0;width:min(340px,92vw);z-index:60;overflow-y:auto;border-top:0;border-left:1px solid #262a31;
+  transform:translateX(101%);transition:transform .32s cubic-bezier(.3,.7,.2,1),box-shadow .32s;box-shadow:none}
+body.overlay.panel-open .panel{transform:none;box-shadow:-18px 0 40px rgba(0,0,0,.5)}
+body.overlay .ptab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;position:fixed;right:0;top:50%;z-index:59;
+  width:20px;height:104px;transform:translateY(-50%);padding:0;border:1px solid #2f343c;border-right:0;border-radius:12px 0 0 12px;
+  background:rgba(20,23,27,.86);backdrop-filter:blur(6px);cursor:pointer;transition:opacity .25s,width .2s}
+body.overlay .ptab:hover{width:26px}
+body.overlay .ptab i{display:block;width:4px;height:4px;border-radius:50%;background:#aab1bb}
+body.overlay.panel-open .ptab{opacity:0;pointer-events:none}
+
+.playbtn{position:absolute;top:12px;right:12px;z-index:20;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px 6px 10px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.45);backdrop-filter:blur(8px);color:#fff;font-size:14px;font-weight:600;cursor:pointer;
+  box-shadow:0 2px 10px rgba(0,0,0,.35);transition:background .2s,opacity .3s}
+.playbtn:hover{background:rgba(0,0,0,.65)}
+.playbtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.playbtn .ic-out{display:none}
+body.playing .playbtn .ic-in{display:none}
+body.playing .playbtn .ic-out{display:block}
+body.overlay .playbtn{right:16px}
+/* en juego: solo mesa, tablero, mano, mazo y descarte; el botón de salir queda tenue hasta pasar el cursor */
+body.playing .playbtn{opacity:.35}
+body.playing .playbtn:hover,body.playing .playbtn:focus-visible{opacity:1}
+body.playing .ptab{opacity:.25}
+body.playing .ptab:hover{opacity:1}
