@@ -15,7 +15,17 @@ $('#base').innerHTML = A.mapSVG() + A.trackSVG();
 
 /* ---------- guardar y seguir ---------- */
 function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* sin espacio: se sigue igual */ } }
-function load() { try { const t = JSON.parse(localStorage.getItem(KEY)); if (t && t.cl && t.f) return t; } catch (e) { /* partida rota */ } return null; }
+function load() {
+  try {
+    const t = JSON.parse(localStorage.getItem(KEY));
+    if (t && t.cl && t.f) { if (!t.facs) { t.facs = FACS.slice(); t.people = t.human ? [t.human] : []; } t.names = t.names || {}; return t; }
+  } catch (e) { /* partida rota */ }
+  return null;
+}
+/* ---------- personas en la mesa ---------- */
+const multi = () => s.people.length > 1;
+const label = f => multi() ? (s.names[f] || V.NAME[f]) : 'vos';
+const shown = () => !multi() || ui.reveal === s.human; // en partidas locales las cartas se tapan entre turnos
 
 /* ---------- textos de las facciones ---------- */
 const BLURB = {
@@ -52,6 +62,7 @@ function piecesSVG() {
   });
   s.dams.forEach((d, k) => { if (d) o += A.tile('dique', 'dique', V.DAMPOS[k][0], V.DAMPOS[k][1], true); });
   FACS.forEach((f, j) => {
+    if (s.f[f].out) return;
     const [x, y] = A.trackPos(Math.min(s.f[f].score, 30));
     o += `<circle class="score" cx="${x + (j % 2 ? 9 : -9)}" cy="${y - 14 - (j > 1) * 7}" r="6.5" fill="${A.FAC[f].c}"><title>${V.NAME[f]}: ${s.f[f].score}</title></circle>`;
   });
@@ -71,7 +82,9 @@ function trackRow(f, kind, pts, done, round) {
   return `<div class="trk">${pts.map((p, k) => `<span class="${k < done ? 'used' : ''}" title="${k < done ? 'ya en el mapa' : 'próximo: +' + p}">${k < done ? '' : A.icon(f, kind, round)}<b>+${p}</b></span>`).join('')}</div>`;
 }
 function boardHTML(f) {
-  const c = A.FAC[f], F = s.f[f], me = s.human === f, act = V.cur(s) === f && !s.winner;
+  const c = A.FAC[f], F = s.f[f], me = V.isPerson(s, f), act = V.cur(s) === f && !s.winner;
+  if (F.out) return `<article class="fboard out" style="--fc:${c.c};--fl:${c.l};--fd:${c.d}">
+    <header>${A.portrait(f)}<div><h3>${V.NAME[f]}</h3><span class="who">no juega en esta partida</span></div></header></article>`;
   let body = '';
   if (f === 'dique') {
     body += `<h4>Casas <small>cuesta ${costTxt('casa')}</small></h4>${trackRow(f, 'casa', V.TRACK.casa.pts, F.built.casa)}
@@ -81,7 +94,7 @@ function boardHTML(f) {
   else if (f === 'coro') body += `<h4>Cantos <small>una carta del palo del claro</small></h4>${trackRow(f, 'canto', V.TRACK.canto.pts, F.built.canto, true)}`;
   else {
     body += `<h4>Mochila <small>en ${CL[F.at].n}</small></h4><div class="bag">${F.items.map(it => `<span class="item ${it.ex ? 'spent' : ''}" title="${it.ex ? 'cansado' : 'listo'}">${A.ITEM[it.k]}<small>${V.INAME[it.k]}</small></span>`).join('')}</div>
-      <h4>Encargos <small>en un claro del palo</small></h4><div class="quests">${s.quests.map(q => { const Q = V.QUESTS[q]; const ok = me && act && s.phase === 'tarde' && V.questOk(s, q); return `<button class="qst ${ok ? 'ok' : ''}" data-q="${q}" ${ok ? '' : 'disabled'} style="--q:${A.SUIT[Q.s].c}">${esc(Q.n)} <small>${Q.it.map(k => V.INAME[k]).join(' + ')}</small></button>`; }).join('')}</div>`;
+      <h4>Encargos <small>en un claro del palo</small></h4><div class="quests">${s.quests.map(q => { const Q = V.QUESTS[q]; const ok = me && act && shown() && s.phase === 'tarde' && V.questOk(s, q); return `<button class="qst ${ok ? 'ok' : ''}" data-q="${q}" ${ok ? '' : 'disabled'} style="--q:${A.SUIT[Q.s].c}">${esc(Q.n)} <small>${Q.it.map(k => V.INAME[k]).join(' + ')}</small></button>`; }).join('')}</div>`;
   }
   const per = F.per.length ? `<div class="pers">${F.per.map(p => `<span title="${esc(V.PER[p])}">${A.ITEM[p] ? '' : ''}<svg viewBox="-24 -20 48 40">${A.ART[p]}</svg>${esc(V.PER[p])}</span>`).join('')}</div>` : '';
   const stat = [];
@@ -91,10 +104,10 @@ function boardHTML(f) {
   stat.push(`<b>${F.hand.length}</b> ${F.hand.length === 1 ? 'carta' : 'cartas'}`);
   const ph = PHASES[f].map(([a, b]) => `<p class="${act && phaseKey(a) === s.phase ? 'now' : ''}"><b>${a}</b> ${b}</p>`).join('');
   return `<article class="fboard ${act ? 'active' : ''}" style="--fc:${c.c};--fl:${c.l};--fd:${c.d}">
-    <header>${A.portrait(f)}<div><h3>${V.NAME[f]}</h3><span class="who">los ${c.who}${me ? ' · <em>vos</em>' : ''}</span></div><span class="pts">${F.score}<small>puntos</small></span></header>
+    <header>${A.portrait(f)}<div><h3>${V.NAME[f]}</h3><span class="who">los ${c.who}${me ? ` · <em>${esc(label(f))}</em>` : ' · computadora'}</span></div><span class="pts">${F.score}<small>puntos</small></span></header>
     <p class="lead">${BLURB[f]}</p>${body}${per}
     <div class="reserve">${stat.map(x => `<span>${x}</span>`).join('')}</div>
-    <details class="phases" ${me ? 'open' : ''}><summary>Cómo juega</summary>${ph}</details></article>`;
+    <details class="phases" ${me && (!multi() || s.human === f) ? 'open' : ''}><summary>Cómo juega</summary>${ph}</details></article>`;
 }
 const phaseKey = a => ({'Mañana': 'manana', 'Tarde': 'tarde', 'Noche': 'noche'})[a];
 function costTxt(k) { const c = V.buildCost(s, 'dique', k); return c == null ? 'completo' : c === 0 ? 'gratis' : plural(c, 'tronco', 'troncos'); }
@@ -112,13 +125,14 @@ function cardHTML(id, idx, cls) {
 }
 function renderHand() {
   const h = s.human;
-  if (!h) { $('#hand').innerHTML = '<p class="watch">Estás mirando: las cuatro facciones las juega la computadora.</p>'; return; }
+  if (!h) { $('#hand').innerHTML = '<p class="watch">Estás mirando: todas las familias las juega la computadora.</p>'; return; }
+  if (!shown()) { $('#hand').innerHTML = `<p class="watch">Las cartas están tapadas hasta el próximo turno de una persona.</p>`; return; }
   const can = new Set(ui.cards || []);
   $('#hand').innerHTML = s.f[h].hand.length ? s.f[h].hand.map((id, idx) => cardHTML(id, idx, ui.cards ? (can.has(idx) ? 'can' : 'off') : '')).join('') : '<p class="watch">No tenés cartas.</p>';
 }
 
 /* ---------- acciones de la persona ---------- */
-const myTurn = () => s && s.human && !s.winner && V.cur(s) === s.human && s.phase === 'tarde' && !s.pending;
+const myTurn = () => s && s.human && !s.winner && V.cur(s) === s.human && s.phase === 'tarde' && !s.pending && shown();
 function actList() {
   const h = s.human, list = [];
   if (!myTurn()) return list;
@@ -158,8 +172,8 @@ function renderActs() {
   el.innerHTML = list.map(b => `<button class="act ${b.extra}" data-a="${b.id}" ${b.ok ? '' : 'disabled'}>${b.label}</button>`).join('');
 }
 
-function setMode(mode, extra = {}) { ui = Object.assign({mode, flash: ui.flash}, extra); render(); }
-function clearMode() { ui = {mode: null, flash: ui.flash}; render(); }
+function setMode(mode, extra = {}) { ui = Object.assign({mode, flash: ui.flash, reveal: ui.reveal}, extra); render(); }
+function clearMode() { ui = {mode: null, flash: ui.flash, reveal: ui.reveal}; render(); }
 function changed() {
   const nl = s.log.slice(seen); seen = s.log.length;
   nl.forEach(e => { if (e.dice) showDice(e); if (e.i != null) flash(e.i); });
@@ -212,6 +226,8 @@ function onClear(i) {
 }
 function fight(i, def) {
   hidePop();
+  // si defiende otra persona con una trampa en la mano, decide ella
+  if (V.isPerson(s, def) && V.ambushCards(s, def, i).length) { s.pending = {att: s.human, i, def}; clearMode(); save(); tick(); return; }
   const r = V.battle(s, s.human, i, def, {ambush: V.defAmbush(s, def, i, s.human)});
   clearMode(); if (r) changed();
 }
@@ -225,7 +241,7 @@ $('#hand').addEventListener('click', e => {
   else if (ui.mode === 'discard') {
     V.discardIdx(s, h, idx); ui.need--;
     if (ui.need > 0) { ui.cards = s.f[h].hand.map((x, k) => k); render(); save(); }
-    else { clearMode(); V.endTurn(s); changed(); tick(); }
+    else { clearMode(); V.endTurn(s); if (multi()) ui.reveal = null; changed(); tick(); }
   }
 });
 $('#colR').addEventListener('click', e => {
@@ -247,7 +263,7 @@ function endTarde() {
   const d = V.noche(s);
   if (s.winner) { changed(); return; }
   if (d > 0) { changed(); setMode('discard', {need: d, cards: s.f[s.human].hand.map((x, k) => k)}); return; }
-  V.endTurn(s); changed(); tick();
+  V.endTurn(s); if (multi()) ui.reveal = null; changed(); tick();
 }
 
 /* ---------- ventanitas ---------- */
@@ -268,7 +284,7 @@ function showDice(e) {
 }
 function askAmbush() {
   const p = s.pending, cards = V.ambushCards(s, s.human, p.i);
-  ask(`${V.NAME[p.att]} te ataca en ${CL[p.i].n}. ¿Jugás una trampa? Hace dos golpes antes de los dados.`, [
+  ask(`${multi() ? s.names[p.def] + ': ' : ''}${V.NAME[p.att]} te ataca en ${CL[p.i].n}. ¿Jugás una trampa? Hace dos golpes antes de los dados.`, [
     [`Usar ${V.card(s.f[s.human].hand[cards[0]]).n}`, () => { hidePop(); V.resolvePending(s, cards[0]); changed(); timer = setTimeout(tick, 1400); }],
     ['No usarla', () => { hidePop(); V.resolvePending(s, null); changed(); timer = setTimeout(tick, 1400); }]
   ]);
@@ -281,7 +297,7 @@ function renderTurn() {
   let acts = '';
   if (s.phase === 'tarde' && f !== 'viajera') acts = `<span class="phase">${s.march ? 'queda un movimiento' : plural(Math.max(0, s.act), 'acción', 'acciones')}</span>`;
   $('#turn').innerHTML = s.winner ? `<span class="ph cur">Ganó ${V.NAME[s.winner]}</span>` :
-    `<span class="phase">Ronda ${s.round}</span><span class="fchip" style="--fc:${A.FAC[f].c}">${V.NAME[f]}${f === s.human ? ' (vos)' : ''}</span>` +
+    `<span class="phase">Ronda ${s.round}</span><span class="fchip" style="--fc:${A.FAC[f].c}">${V.NAME[f]}${V.isPerson(s, f) ? ` (${esc(label(f))})` : ''}</span>` +
     names.map((n, j) => `<span class="ph ${j < k ? 'on' : j === k ? 'cur' : ''}">${n}</span>`).join('') + acts;
 }
 function hintText() {
@@ -289,7 +305,8 @@ function hintText() {
   if (s.winner) return `${V.NAME[s.winner]} llegó a ${V.WIN} puntos.`;
   if (s.pending) return 'Te atacan: decidí si usás tu trampa.';
   if (!h) return 'Mirá cómo juegan. Podés cambiar la velocidad arriba.';
-  if (V.cur(s) !== h) return `Juega ${V.NAME[V.cur(s)]}. Tu turno viene después.`;
+  if (V.cur(s) !== h) return multi() ? `Juega ${V.NAME[V.cur(s)]}.` : `Juega ${V.NAME[V.cur(s)]}. Tu turno viene después.`;
+  if (!shown()) return 'Esperando que la persona que sigue destape sus cartas.';
   const m = ui.mode;
   if (m === 'move-from') return s.march ? 'Podés hacer un segundo movimiento: elegí desde dónde, o terminá la marcha.' : 'Elegí el claro desde donde salen.';
   if (m === 'move-to') return `Elegí a dónde van desde ${CL[ui.from].n}. Hace falta dominar el origen o el destino.`;
@@ -320,7 +337,8 @@ function render() {
   $('#colL').innerHTML = boardHTML('dique') + boardHTML('galeria');
   $('#colR').innerHTML = boardHTML('coro') + boardHTML('viajera');
   renderTurn();
-  $('#who').textContent = !s.human ? 'Mirando la partida' : s.winner ? (s.winner === s.human ? '¡Ganaste!' : 'Terminó la partida') : V.cur(s) === s.human ? 'Tu turno' : `Juega ${V.NAME[V.cur(s)]}`;
+  $('#who').textContent = !s.human ? 'Mirando la partida' : s.winner ? (V.isPerson(s, s.winner) ? (multi() ? `¡Ganó ${s.names[s.winner]}!` : '¡Ganaste!') : 'Terminó la partida')
+    : V.cur(s) === s.human && shown() ? (multi() ? `Turno de ${s.names[s.human]}` : 'Tu turno') : `Juega ${V.NAME[V.cur(s)]}`;
   $('#hint').textContent = hintText();
   renderLog(); renderHand(); renderActs();
   $('#bSpeed').textContent = 'Computadora: ' + SPEEDS[speed][0].toLowerCase();
@@ -331,13 +349,20 @@ function tick() {
   clearTimeout(timer);
   if (!s) return;
   if (s.winner) { render(); showEnd(); return; }
-  if (s.pending) { render(); askAmbush(); return; }
+  if (s.pending) {
+    const d = s.pending.def;
+    if (multi() && ui.reveal !== d) { handoff(d, true); return; }
+    s.human = d; render(); askAmbush(); return;
+  }
   const f = V.cur(s);
-  if (f === s.human) {
+  if (V.isPerson(s, f)) {
+    if (multi() && ui.reveal !== f) { handoff(f, false); return; }
+    s.human = f;
     if (s.phase === 'manana') { V.manana(s); changed(); }
-    if (s.phase === 'noche') { V.endTurn(s); changed(); timer = setTimeout(tick, 300); return; }
+    if (s.phase === 'noche') { V.endTurn(s); if (multi()) ui.reveal = null; changed(); timer = setTimeout(tick, 300); return; }
     render(); return;
   }
+  if (multi() && ui.reveal) ui.reveal = null; // mientras juega la computadora, las cartas quedan tapadas
   const before = s.log.length, r = V.botStep(s);
   const battle = s.log.slice(before).some(e => e.dice);
   changed();
@@ -348,23 +373,70 @@ function tick() {
 /* ---------- pantallas ---------- */
 function modal(html, onclick) { $('#sheet').innerHTML = html; $('#modal').hidden = false; $('#sheet').onclick = onclick; }
 function closeModal() { $('#modal').hidden = true; $('#sheet').onclick = null; }
-function showStart() {
+const SEAT = [['persona', 'Persona'], ['compu', 'Compu'], ['fuera', 'Afuera']];
+// partidas probadas con la computadora: con menos familias, algunas ganan casi siempre
+const PAREJO = {'dique+galeria+coro+viajera': '', 'dique+viajera': '', 'dique+galeria+coro': ''};
+const FAVORITA = {'dique+galeria': 'galeria', 'dique+coro': 'coro', 'galeria+coro': 'galeria', 'galeria+viajera': 'galeria', 'coro+viajera': 'coro',
+  'dique+galeria+viajera': 'galeria', 'dique+coro+viajera': 'coro', 'galeria+coro+viajera': 'galeria'};
+let cfg = null;
+function defaultCfg(n) {
+  return {mode: 'local', seat: Object.fromEntries(FACS.map((f, j) => [f, j < n ? 'persona' : 'compu'])),
+    names: Object.fromEntries(FACS.map((f, j) => [f, `Persona ${j + 1}`]))};
+}
+function setupHTML() {
   const saved = load();
-  modal(`<h2>El Valle de los Juncos</h2><p>Elegí la facción que jugás. Las otras tres las juega la computadora.</p>
-    <div class="pick">${FACS.map(f => `<button class="pickf" data-f="${f}" style="--fc:${A.FAC[f].c};--fl:${A.FAC[f].l}">${A.portrait(f)}<b>${V.NAME[f]}</b><small>${BLURB[f]}</small></button>`).join('')}</div>
-    <div class="pbtn">${saved && !saved.winner ? `<button class="act primary" data-x="seguir">Seguir la partida guardada (ronda ${saved.round})</button>` : ''}<button class="act" data-x="mirar">Solo mirar</button><button class="act" data-x="reglas">Reglas</button></div>`,
-  e => {
-    const p = e.target.closest('.pickf'); if (p) { start(p.dataset.f); return; }
-    const x = e.target.closest('[data-x]'); if (!x) return;
-    if (x.dataset.x === 'mirar') start(null);
-    else if (x.dataset.x === 'seguir') { s = saved; seen = s.log.length; ui = {mode: null}; closeModal(); render(); tick(); }
+  const ppl = FACS.filter(f => cfg.seat[f] === 'persona'), inv = FACS.filter(f => cfg.seat[f] !== 'fuera'), key = inv.join('+');
+  let note = '';
+  if (inv.length < 2) note = '<p class="warn">Hacen falta al menos dos familias en el valle.</p>';
+  else if (FAVORITA[key]) note = `<p class="warn">Con estas familias el valle queda desparejo: en las pruebas casi siempre gana ${V.NAME[FAVORITA[key]]}. Con las cuatro, o con Dique y Viajera, queda parejo.</p>`;
+  else if (inv.length < 4) note = '<p class="okn">Con estas familias el valle queda parejo.</p>';
+  const nBtn = [1, 2, 3, 4].map(n => `<button class="seg ${ppl.length === n ? 'on' : ''}" data-n="${n}">${n}</button>`).join('');
+  return `<h2>El Valle de los Juncos</h2><p>Armá la partida. Las familias que no elige nadie las juega la computadora.</p>
+    <div class="setup">
+      <div class="srow"><b>Dónde juegan</b>
+        <div class="segs"><button class="seg ${cfg.mode === 'local' ? 'on' : ''}" data-m="local">En esta pantalla</button><button class="seg ${cfg.mode === 'online' ? 'on' : ''}" data-m="online">En línea</button></div></div>
+      ${cfg.mode === 'online' ? '<p class="warn">Jugar en línea, cada uno desde su compu, necesita un servidor que pase las jugadas entre pantallas. Todavía no está armado. Por ahora se juega en esta pantalla, pasándose la compu en cada turno.</p>' : ''}
+      <div class="srow"><b>Cuántas personas</b><div class="segs">${nBtn}</div></div>
+      <div class="seats">${FACS.map(f => `<div class="seatc ${cfg.seat[f]}" style="--fc:${A.FAC[f].c};--fl:${A.FAC[f].l}">
+        <header>${A.portrait(f)}<b>${V.NAME[f]}</b></header>
+        <div class="segs sm">${SEAT.map(([k, t]) => `<button class="seg ${cfg.seat[f] === k ? 'on' : ''}" data-f="${f}" data-s="${k}">${t}</button>`).join('')}</div>
+        ${cfg.seat[f] === 'persona' ? `<input class="pname" data-f="${f}" maxlength="16" value="${esc(cfg.names[f])}" aria-label="Nombre de quien juega ${V.NAME[f]}">` : `<small>${cfg.seat[f] === 'compu' ? 'La juega la computadora.' : 'No está en el valle.'}</small>`}
+      </div>`).join('')}</div>
+      ${note}
+    </div>
+    <div class="pbtn"><button class="act primary" data-x="go" ${inv.length < 2 || cfg.mode === 'online' ? 'disabled' : ''}>${ppl.length ? 'Empezar' : 'Mirar la partida'}</button>${saved && !saved.winner ? `<button class="act" data-x="seguir">Seguir la partida guardada (ronda ${saved.round})</button>` : ''}<button class="act" data-x="reglas">Reglas</button></div>`;
+}
+function showStart() {
+  if (!cfg) { try { cfg = JSON.parse(localStorage.getItem('valle-armado')); } catch (e) { cfg = null; } if (!cfg || !cfg.seat) cfg = defaultCfg(1); }
+  const draw = () => { $('#sheet').innerHTML = setupHTML(); };
+  modal(setupHTML(), e => {
+    const t = e.target.closest('button'); if (!t || t.disabled) return;
+    if (t.dataset.m) { cfg.mode = t.dataset.m; draw(); return; }
+    if (t.dataset.n) { const n = +t.dataset.n; FACS.forEach((f, j) => { if (cfg.seat[f] !== 'fuera' || j < n) cfg.seat[f] = j < n ? 'persona' : 'compu'; }); draw(); return; }
+    if (t.dataset.s) { cfg.seat[t.dataset.f] = t.dataset.s; draw(); return; }
+    const x = t.dataset.x; if (!x) return;
+    if (x === 'go') start(cfg);
+    else if (x === 'seguir') { const sv = load(); s = sv; seen = s.log.length; ui = {mode: null}; closeModal(); render(); tick(); }
     else showRules(true);
   });
+  $('#sheet').oninput = e => { const i = e.target.closest('.pname'); if (i) cfg.names[i.dataset.f] = i.value; };
 }
-function start(human) {
+function start(c) {
   clearTimeout(timer); hidePop();
-  s = V.nuevo({human, seed: (Math.random() * 2 ** 31) | 0});
-  seen = 0; ui = {mode: null}; closeModal(); changed(); timer = setTimeout(tick, 600);
+  try { localStorage.setItem('valle-armado', JSON.stringify(c)); } catch (e) { /* nada */ }
+  const people = FACS.filter(f => c.seat[f] === 'persona');
+  s = V.nuevo({facs: FACS.filter(f => c.seat[f] !== 'fuera'), people, seed: (Math.random() * 2 ** 31) | 0});
+  s.names = {}; people.forEach((f, j) => { s.names[f] = (c.names[f] || '').trim() || `Persona ${j + 1}`; });
+  seen = 0; ui = {mode: null}; $('#sheet').oninput = null; closeModal(); changed(); timer = setTimeout(tick, 600);
+}
+// partida en una sola pantalla: se tapan las cartas y se pasa la compu
+function handoff(f, attacked) {
+  s.human = f; ui.reveal = null; render();
+  modal(`<div class="handoff" style="--fc:${A.FAC[f].c};--fl:${A.FAC[f].l}">${A.portrait(f)}
+    <h2>${attacked ? `${esc(s.names[f])}, te atacan` : `Turno de ${esc(s.names[f])}`}</h2>
+    <p>${V.NAME[f]}. ${attacked ? 'Tenés una trampa para defenderte.' : 'Pasale la pantalla y que nadie más mire las cartas.'}</p>
+    <div class="pbtn"><button class="act primary" data-x="ver">Ver mis cartas</button></div></div>`,
+  e => { if (!e.target.closest('[data-x]')) return; ui.reveal = f; closeModal(); tick(); });
 }
 function showRules(back) {
   modal(`<h2>Cómo se juega</h2>
@@ -384,20 +456,21 @@ function showRules(back) {
 }
 function showEnd() {
   if (showEnd.shown === s) return; showEnd.shown = s;
-  const rank = FACS.slice().sort((a, b) => s.f[b].score - s.f[a].score);
-  modal(`<h2>${s.winner === s.human ? '¡Ganaste!' : `Ganó ${V.NAME[s.winner]}`}</h2><p>La partida terminó en la ronda ${s.round}.</p>
-    <ol class="rank">${rank.map(f => `<li style="--fc:${A.FAC[f].c}">${A.portrait(f)}<b>${V.NAME[f]}</b><span>${s.f[f].score} puntos</span></li>`).join('')}</ol>
+  const rank = s.facs.slice().sort((a, b) => s.f[b].score - s.f[a].score);
+  const w = s.winner, wt = V.isPerson(s, w) ? (multi() ? `¡Ganó ${esc(s.names[w])}!` : '¡Ganaste!') : `Ganó ${V.NAME[w]}`;
+  modal(`<h2>${wt}</h2><p>La partida terminó en la ronda ${s.round}.</p>
+    <ol class="rank">${rank.map(f => `<li style="--fc:${A.FAC[f].c}">${A.portrait(f)}<b>${V.NAME[f]}${V.isPerson(s, f) && multi() ? ` · ${esc(s.names[f])}` : ''}</b><span>${s.f[f].score} puntos</span></li>`).join('')}</ol>
     <div class="pbtn"><button class="act primary" data-x="nueva">Jugar otra</button><button class="act" data-x="ver">Ver el valle</button></div>`,
   e => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'nueva') showStart(); else closeModal(); });
 }
 $('#bNew').onclick = () => { clearTimeout(timer); showStart(); };
 $('#bRules').onclick = () => showRules(false);
 $('#bSpeed').onclick = () => { speed = (speed + 1) % SPEEDS.length; localStorage.setItem('valle-vel', speed); if (s) render(); };
-$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && s) { closeModal(); if (!s.winner && !s.pending) tick(); } });
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && s && !$('#sheet .handoff')) { closeModal(); if (!s.winner && !s.pending) tick(); } });
 
 // al abrir: si hay una partida guardada a medias, sigue sola; si no, se elige facción
 const saved = load();
 if (saved && !saved.winner) { s = saved; seen = s.log.length; render(); tick(); }
-else { s = V.nuevo({human: 'dique', seed: 7}); render(); showStart(); }
+else { s = V.nuevo({human: 'dique', seed: 7}); s.names = {}; render(); showStart(); }
 window.__valle = () => s;
 })();

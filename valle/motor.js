@@ -115,13 +115,17 @@ const die = s => Math.floor(rnd(s) * 4); // dados de 0 a 3
 /* ---------- partida nueva ---------- */
 function nuevo(opts = {}) {
   const s = {
-    rs: (opts.seed == null ? Date.now() : opts.seed) | 0, human: opts.human || null,
+    rs: (opts.seed == null ? Date.now() : opts.seed) | 0,
+    facs: FACS.filter(f => !opts.facs || opts.facs.includes(f)),
+    people: (opts.people || (opts.human ? [opts.human] : [])).slice(),
     round: 1, cur: 0, phase: 'manana', act: 0, march: 0, used: {}, helped: {}, extra: 0,
     cl: CL.map(() => ({w: {dique: 0, galeria: 0, coro: 0}, b: [], ruin: null, ruinItem: null})),
     dams: RIVER.map(() => false), deck: [], disc: [], qdeck: [], quests: [], log: [], winner: null, last: null,
     f: {}
   };
   FACS.forEach(f => s.f[f] = {hand: [], score: 0, per: [], sup: SUPPLY[f] || 0, built: {}, tr: 0});
+  s.human = s.people[0] || null; // quien mira la pantalla; en partidas locales cambia en cada turno
+  FACS.forEach(f => { if (!s.facs.includes(f)) s.f[f].out = true; });
   s.f.dique.built = {casa: 0, taller: 0, dique: 0};
   s.f.galeria.built = {tunel: 0};
   s.f.coro.built = {canto: 0};
@@ -129,24 +133,26 @@ function nuevo(opts = {}) {
   // ruinas con un objeto escondido
   const ri = shuffle(s, ['remo', 'linterna', 'bota', 'tetera']);
   CL.forEach((c, i) => { if (c.ruin) { s.cl[i].ruin = true; s.cl[i].ruinItem = ri.pop(); } });
+  if (s.f.viajera.out) s.f.viajera.at = -1;
   // Gremio del Dique: casa y taller en el Juncal, un castor en cada claro salvo Piedra Gris y Zarzal
-  putB(s, 0, 'dique', 'casa'); putB(s, 0, 'dique', 'taller');
-  CL.forEach((c, i) => { if (i !== 3 && i !== 11) addW(s, 'dique', i, 1); });
+  if (!s.f.dique.out) { putB(s, 0, 'dique', 'casa'); putB(s, 0, 'dique', 'taller');
+    CL.forEach((c, i) => { if (i !== 3 && i !== 11) addW(s, 'dique', i, 1); }); }
   // Las Galerías: túnel y cuatro topos en el Zarzal
-  putB(s, 11, 'galeria', 'tunel'); addW(s, 'galeria', 11, 4);
+  if (!s.f.galeria.out) { putB(s, 11, 'galeria', 'tunel'); addW(s, 'galeria', 11, 4); }
   // El Coro: canto y tres ranas en Piedra Gris, una rana en Barranca
-  putB(s, 3, 'coro', 'canto'); addW(s, 'coro', 3, 3); addW(s, 'coro', 7, 1);
+  if (!s.f.coro.out) { putB(s, 3, 'coro', 'canto'); addW(s, 'coro', 3, 3); addW(s, 'coro', 7, 1); }
   s.deck = shuffle(s, CARDS.map(c => c.id));
   s.qdeck = shuffle(s, QUESTS.map(q => q.id));
   s.quests = s.qdeck.splice(0, 3);
-  FACS.forEach(f => draw(s, f, 3, true));
-  log(s, null, 'Empieza la partida. Juega primero el Gremio del Dique.');
+  s.facs.forEach(f => draw(s, f, 3, true));
+  log(s, null, `Empieza la partida. Juega primero ${NAME[s.facs[0]]}.`);
   return s;
 }
 
 /* ---------- utilidades ---------- */
 function log(s, f, m, extra = {}) { s.log.push(Object.assign({f, m, round: s.round}, extra)); }
-const cur = s => FACS[s.cur];
+const cur = s => s.facs[s.cur];
+const isPerson = (s, f) => s.people.includes(f);
 const card = id => CARDS[id];
 const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 function addW(s, f, i, n) { n = Math.min(n, s.f[f].sup); s.f[f].sup -= n; s.cl[i].w[f] += n; return n; }
@@ -239,7 +245,7 @@ function noche(s) {
 }
 function endTurn(s) {
   if (s.winner) return;
-  s.cur = (s.cur + 1) % FACS.length;
+  s.cur = (s.cur + 1) % s.facs.length;
   if (s.cur === 0) s.round++;
   s.phase = 'manana';
 }
@@ -492,7 +498,7 @@ function cardValue(s, f, id) {
   return c.s === 'luz' ? 3 : 1;
 }
 function cheapest(s, f, list) { return list.slice().sort((a, b) => cardValue(s, f, s.f[f].hand[a]) - cardValue(s, f, s.f[f].hand[b]))[0]; }
-const leader = (s, f) => { const m = Math.max(...FACS.map(g => s.f[g].score)); return s.f[f].score === m; };
+const leader = (s, f) => { const m = Math.max(...s.facs.map(g => s.f[g].score)); return s.f[f].score === m; };
 
 function botDiscard(s, f) {
   while (s.f[f].hand.length > 5) {
@@ -544,7 +550,7 @@ function scoreCraft(s, f, idx) {
 }
 // si la persona defiende y tiene una trampa, la partida espera su respuesta
 function botBattle(s, f, i, def) {
-  if (def === s.human && ambushCards(s, def, i).length) { s.pending = {att: f, i, def}; return true; }
+  if (isPerson(s, def) && ambushCards(s, def, i).length) { s.pending = {att: f, i, def}; return true; }
   return !!battle(s, f, i, def, {ambush: botAmbush(s, def, i, f)});
 }
 function resolvePending(s, idx) {
@@ -553,7 +559,7 @@ function resolvePending(s, idx) {
   return battle(s, p.att, p.i, p.def, {ambush: idx == null ? null : idx});
 }
 function botAmbush(s, def, i, att) {
-  if (def === s.human) return null; // la persona decide por su cuenta
+  if (isPerson(s, def)) return null; // la persona decide por su cuenta
   const a = ambushCards(s, def, i); if (!a.length) return null;
   if (att === 'viajera' || s.cl[i].w[att] <= 3 || s.cl[i].b.some(b => b.f === def)) return a[0];
   return null;
@@ -597,7 +603,7 @@ function bestBattle(s, f) {
     else v = -1;
     if (leader(s, def)) v += .8;
     if (f === 'galeria' && hasB(s, i, 'galeria', 'tunel')) v += .5;
-    if (def !== 'viajera' && ambushCards(s, def, i).length && def !== s.human) v -= .3;
+    if (def !== 'viajera' && ambushCards(s, def, i).length && !isPerson(s, def)) v -= .3;
     if (!best || v > best.v) best = {type: 'battle', i, def, v};
   }));
   return best;
@@ -668,15 +674,15 @@ function botViajera(s) {
 }
 
 /* ---------- partida entera, para pruebas ---------- */
-function simulate(seed, maxRounds = 40) {
-  const s = nuevo({seed});
+function simulate(seed, maxRounds = 40, facs) {
+  const s = nuevo({seed, facs});
   let guard = 0;
   while (!s.winner && s.round <= maxRounds && guard++ < 20000) botStep(s);
   return s;
 }
 
 const API = {CL, PATHS, RIVER, DAMPOS, FACS, NAME, SNAME, WIN, TRACK, KINDS, MAXB, SUPPLY, ACTIONS, WORD, WARRIOR, CARDS, PER, ITEMS, INAME, QUESTS,
-  cardText, nuevo, cur, card, ruler, rules, hasB, free, pathAdj, riverAdj, moveDests, moveOrigins, manana, noche, endTurn, coros,
+  cardText, nuevo, cur, isPerson, card, ruler, rules, hasB, free, pathAdj, riverAdj, moveDests, moveOrigins, manana, noche, endTurn, coros,
   move, buildCost, buildSpots, payCards, build, craftSources, craftable, canCraft, craft, extra, battleTargets, battleSpots, ambushCards, battle,
   travel, canExplore, explore, resolvePending, defAmbush: botAmbush, questOk, quest, helpTargets, helpCards, help, freeItem, botStep, botDiscard, simulate, strength, discardIdx, present};
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Valle = API;

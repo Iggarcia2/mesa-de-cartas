@@ -237,3 +237,32 @@ button{font:inherit;color:inherit}
   .log{max-height:64px}
 }
 @media (prefers-reduced-motion:reduce){.card{transition:none}}
+
+/* armar la partida */
+.setup{display:grid;gap:12px;margin:10px 0 16px}
+.srow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.srow>b{min-width:140px;color:#4a2e14}
+.segs{display:inline-flex;border:2px solid #3b2a1a;border-radius:10px;overflow:hidden;background:#fffaf0}
+.seg{border:0;border-right:1.5px solid #3b2a1a;background:transparent;padding:7px 14px;font:inherit;font-weight:700;color:#4a2e14;cursor:pointer}
+.seg:last-child{border-right:0}
+.seg.on{background:#4a2e14;color:#fffaf0}
+.segs.sm{display:flex;width:100%}
+.segs.sm .seg{flex:1;padding:6px 2px;font-size:12.5px;min-width:0}
+.seatc{min-width:0}
+.sheet:has(.setup){width:min(940px,100%);overflow-x:hidden}
+.seats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.seatc{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 8px 12px;border:2px solid #3b2a1a;border-radius:14px;background:linear-gradient(180deg,var(--fl) 0,var(--fl) 40px,#fffaf0 40px);text-align:center}
+.seatc header{display:flex;flex-direction:column;align-items:center;gap:4px}
+.seatc .portrait{width:56px;height:56px}
+.seatc.fuera{opacity:.55;filter:grayscale(.5)}
+.seatc.persona{box-shadow:0 0 0 3px var(--fc)}
+.seatc small{font-size:12.5px;color:#6d5232;min-height:30px}
+.pname{width:100%;max-width:170px;padding:6px 8px;border:2px solid #3b2a1a;border-radius:8px;font:inherit;background:#fff;text-align:center}
+.warn,.okn{margin:0;padding:8px 12px;border-radius:10px;font-size:14px;line-height:1.35}
+.warn{background:#f6e2c4;border:1.5px solid #c0702e;color:#5a3412}
+.okn{background:#e3efd6;border:1.5px solid #6c9a4a;color:#2f4a1d}
+.act:disabled{opacity:.45;cursor:default}
+.handoff{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:10px}
+.handoff .portrait{width:90px;height:90px}
+.fboard.out{opacity:.55;filter:grayscale(.6)}
+@media (max-width:900px){.seats{grid-template-columns:1fr 1fr}}
