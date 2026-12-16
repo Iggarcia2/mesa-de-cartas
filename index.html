@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mesa de cartas: pruebas visuales</title>
+<meta name="claude:search" content="Mesa de pruebas para un juego de cartas: cartas animadas que se reparten, se juegan y caen sobre la mesa con rebote y sombra. Se puede cambiar la cámara entre vista cenital, tres cuartos y primera persona, y elegir entre cinco ambientaciones como paño verde, taberna de madera o mesa nocturna. Sirve para comparar estéticas de un juego de naipes con baraja francesa o española.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;600;700&family=Outfit:wght@500;700&family=Playfair+Display:wght@700&family=Rye&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-amb="clasico" data-baraja="francesa" data-forma="poker">
+
+<main class="app">
+  <section class="stage" id="stage" aria-label="Mesa de juego">
+    <div class="room"></div>
+    <div class="fit" id="fit">
+      <div class="table" id="table">
+        <div class="felt"></div>
+        <div class="zone zone-pile"></div>
+        <div class="zone zone-deck"></div>
+        <div class="zone zone-done"></div>
+        <div class="shadows" id="shadows"></div>
+        <div class="cards" id="cards"></div>
+      </div>
+    </div>
+    <div class="light"></div>
+    <p class="hint" id="hint">Tocá una carta de tu mano para jugarla</p>
+  </section>
+
+  <aside class="panel">
+    <header>
+      <h1>Mesa de pruebas</h1>
+      <p>Probá vistas, ambientaciones y animaciones para el juego de cartas.</p>
+    </header>
+
+    <div class="group">
+      <h2>Cámara</h2>
+      <div class="seg" id="cams">
+        <button data-cam="cenital" class="on">Cenital</button>
+        <button data-cam="tres">Tres cuartos</button>
+        <button data-cam="primera">Primera persona</button>
+      </div>
+      <label class="slider">Inclinación <input type="range" id="tilt" min="0" max="68" value="0"><output id="tiltOut">0°</output></label>
+    </div>
+
+    <div class="group">
+      <h2>Ambientación</h2>
+      <div class="ambs" id="ambs"></div>
+    </div>
+
+    <div class="group">
+      <h2>Cartas</h2>
+      <label class="select">Baraja
+        <select id="baraja">
+          <option value="francesa">Francesa (♠ ♥ ♦ ♣)</option>
+          <option value="espanola">Española (oros, copas, espadas, bastos)</option>
+        </select>
+      </label>
+      <label class="select">Forma
+        <select id="forma">
+          <option value="poker">Póker, esquinas redondeadas</option>
+          <option value="espanola">Española, más alta</option>
+          <option value="tarot">Tarot, alta y angosta</option>
+          <option value="cuadrada">Casi cuadrada</option>
+        </select>
+      </label>
+      <label class="select">Animación
+        <select id="estilo">
+          <option value="rebote">Con rebote</option>
+          <option value="suave">Suave</option>
+          <option value="arcade">Arcade, elástica</option>
+          <option value="seca">Seca, sin rebote</option>
+        </select>
+      </label>
+      <label class="slider">Velocidad <input type="range" id="speed" min="0.4" max="2" step="0.1" value="1"><output id="speedOut">1×</output></label>
+    </div>
+
+    <div class="group">
+      <h2>Acciones</h2>
+      <div class="actions">
+        <button class="primary" id="bDeal">Repartir</button>
+        <button id="bPlay">Jugar una carta</button>
+        <button id="bOpp">Juega el rival</button>
+        <button id="bCollect">Recoger la baza</button>
+        <button id="bShuffle">Barajar</button>
+        <button id="bDemo" aria-pressed="false">Demo automática</button>
+      </div>
+      <label class="check"><input type="checkbox" id="sound" checked> Sonidos</label>
+    </div>
+
+    <p class="note">La forma de las cartas es provisoria: la ajustamos cuando tengamos una captura de la versión de tu compañero.</p>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
