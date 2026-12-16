@@ -91,6 +91,7 @@ function applyCam() {
   body.style.setProperty('--tilt', cam.tilt.toFixed(1));
   $('#tilt').value = Math.round(cam.tilt);
   $('#tiltOut').textContent = Math.round(cam.tilt) + '°';
+  if (body.dataset.vista === 'tablero') fitStage();
   // las cartas en mano se "paran" hacia la cámara a medida que se inclina la mesa
   hand.forEach((c, i) => { if (!gsap.isTweening(c.el)) setCard(c, c.home = handSlot(i, hand.length)); });
   opp.forEach((c, i) => { if (!gsap.isTweening(c.el)) setCard(c, c.home = oppSlot(i, opp.length)); });
@@ -103,7 +104,15 @@ function goCam(tilt) {
 }
 
 /* ---------- Ajuste al tamaño de pantalla ---------- */
+// En la vista Tablero la escena se acerca al tablero (540 × 340, centro en 500, 310) y se puede arrastrar
+const view = {zoom: 1, x: 0, y: 0};
 function fitStage() {
+  if (body.dataset.vista === 'tablero') {
+    const s = Math.min(stage.clientWidth / 556, stage.clientHeight / (356 + cam.tilt * 1.6)) * view.zoom;
+    fit.style.transform = `translate3d(${view.x}px,${view.y + 10 * s}px,0) scale3d(${s},${s},${s})`;
+    stage.style.perspective = (1100 * s / view.zoom) + 'px';
+    return;
+  }
   const s = Math.min(stage.clientWidth / 1100, stage.clientHeight / 760);
   fit.style.transform = `scale3d(${s},${s},${s})`;
   stage.style.perspective = (1100 * s) + 'px';
@@ -441,7 +450,13 @@ const ISL = [
 const LINKS = [[0,1],[1,2],[2,3],[0,4,'b'],[1,5],[2,5],[3,6,'b'],[4,5],[5,6],[4,7,'b'],[4,8],[5,9],[6,9],[6,10,'b'],[7,8,'b'],[8,9,'b'],[9,10]];
 const GUILD = 0;                       // Gremio del Río: usa las rutas de barco como camino
 const DOCKS = new Set(LINKS.filter(l => l[2] === 'b').flat().filter(v => typeof v === 'number'));
-const LANE = {};                       // geometría de cada ruta de barco, para que la ficha navegue por la curva
+const LANE = {};
+// Bajíos: zonas de agua encerradas entre puentes y rutas, marcadas con letras. Solo el Errante entra.
+const REG = [[0, 1, 5, 4], [1, 2, 5], [2, 3, 6, 5], [4, 7, 8], [4, 5, 9, 8], [5, 6, 9], [6, 9, 10]].map((c, j) => ({
+  l: 'ABCDEFG'[j], c,
+  x: c.reduce((a, i) => a + ISL[i].x, 0) / c.length, y: c.reduce((a, i) => a + ISL[i].y, 0) / c.length
+}));
+const WANDER = 3; // el Errante                       // geometría de cada ruta de barco, para que la ficha navegue por la curva
 const NB = ISL.map((_, i) => LINKS.filter(l => l[0] === i || l[1] === i).map(l => l[0] === i ? l[1] : l[0]));
 
 function seeded(n) { return () => { n |= 0; n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -455,7 +470,7 @@ function blob(cx, cy, r, rnd, k = 1) {
 }
 function boardSVG() {
   const rnd = seeded(7);
-  let water = '', links = '', isl = '', track = '';
+  let shadows = '', water = '', links = '', isl = '', track = '';
   LINKS.forEach(([a, b, t]) => {
     const A = ISL[a], B = ISL[b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
     const x1 = A.x + ux * A.r * .8, y1 = A.y + uy * A.r * .7, x2 = B.x - ux * B.r * .8, y2 = B.y - uy * B.r * .7;
@@ -463,26 +478,36 @@ function boardSVG() {
       const bend = (a + b) % 2 ? 22 : -22, mx = (x1 + x2) / 2 - uy * bend, my = (y1 + y2) / 2 + ux * bend;
       LANE[a + '-' + b] = {a, b, mx, my};
       const bx = mx * .5 + (x1 + x2) / 4, by = my * .5 + (y1 + y2) / 4;
-      const dock = (x, y) => `<g class="dock" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.atan2(uy, ux) * 180 / Math.PI).toFixed(0)})"><rect x="-6" y="-3" width="12" height="6" rx="1"/><circle cx="-5" cy="-4" r="1.3"/><circle cx="5" cy="-4" r="1.3"/><circle cx="-5" cy="4" r="1.3"/><circle cx="5" cy="4" r="1.3"/></g>`;
+      const dock = (x, y) => `<g class="dock" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.atan2(uy, ux) * 180 / Math.PI).toFixed(0)})"><rect class="dsh" x="-5" y="-1" width="12" height="6" rx="1"/><rect x="-6" y="-3" width="12" height="6" rx="1"/><path class="seam" d="M-3-3v6M0-3v6M3-3v6"/><circle cx="-5" cy="-4" r="1.4"/><circle cx="5" cy="-4" r="1.4"/><circle cx="-5" cy="4" r="1.4"/><circle cx="5" cy="4" r="1.4"/></g>`;
       links += `<path class="lane" d="M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}"/><path class="route" d="M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}"/>` +
         dock(x1, y1) + dock(x2, y2) +
-        `<g class="boat" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><path d="M-7 0h14l-3 4h-8z"/><path class="sail" d="M0-1V-11L6-2z"/><path class="flag" d="M0-11h4l-1 1.5 1 1.5h-4z" style="fill:${FACS[GUILD].c}"/></g>`;
+        `<g class="boat" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><ellipse class="wake" cx="-9" cy="3" rx="8" ry="2"/><ellipse class="bsh" cx="1" cy="5" rx="8" ry="2.2"/><path d="M-7 0h14l-3 4h-8z"/><path class="sail" d="M0-1V-11L6-2z"/><path class="flag" d="M0-11h4l-1 1.5 1 1.5h-4z" style="fill:${FACS[GUILD].c}"/></g>`;
     } else {
-      links += `<line class="bridge-rope" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line class="bridge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      // puente de tablas con dos sogas y sombra en el agua
+      const px = -uy * 4.2, py = ux * 4.2;
+      links += `<line class="bsh-line" x1="${x1 + 3}" y1="${y1 + 5}" x2="${x2 + 3}" y2="${y2 + 5}"/>` +
+        `<line class="bridge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>` +
+        `<line class="rope" x1="${x1 + px}" y1="${y1 + py}" x2="${x2 + px}" y2="${y2 + py}"/><line class="rope" x1="${x1 - px}" y1="${y1 - py}" x2="${x2 - px}" y2="${y2 - py}"/>` +
+        `<circle class="post" cx="${x1 + px}" cy="${y1 + py}" r="1.6"/><circle class="post" cx="${x1 - px}" cy="${y1 - py}" r="1.6"/><circle class="post" cx="${x2 + px}" cy="${y2 + py}" r="1.6"/><circle class="post" cx="${x2 - px}" cy="${y2 - py}" r="1.6"/>`;
     }
   });
   ISL.forEach((I, i) => {
-    water += `<path class="shallow" d="${blob(I.x, I.y, I.r, seeded(i + 11), 1.32)}"/>`;
-    const shape = blob(I.x, I.y, I.r, seeded(i + 11));
-    let trees = '';
-    for (let t = 0; t < 4; t++) { const a = rnd() * Math.PI * 2, d = I.r * (.55 + rnd() * .25); trees += `<circle class="tree" cx="${(I.x + Math.cos(a) * d * 1.1).toFixed(1)}" cy="${(I.y + Math.sin(a) * d * .8).toFixed(1)}" r="${(3.5 + rnd() * 2.5).toFixed(1)}"/>`; }
+    const shape = blob(I.x, I.y, I.r, seeded(i + 11)), inner = blob(I.x - 2, I.y - 3, I.r, seeded(i + 11), .78), core = blob(I.x - 3, I.y - 4, I.r, seeded(i + 41), .45);
+    water += `<path class="shallow" d="${blob(I.x, I.y, I.r, seeded(i + 11), 1.42)}"/><path class="reef" d="${blob(I.x, I.y, I.r, seeded(i + 11), 1.14)}"/>`;
+    shadows += `<path d="${shape}" transform="translate(4 6)"/>`;
+    let deco = '';
+    for (let t = 0; t < 5; t++) {
+      const a = rnd() * Math.PI * 2, d = I.r * (.5 + rnd() * .28), x = I.x + Math.cos(a) * d * 1.1, y = I.y + Math.sin(a) * d * .8, r = 3.5 + rnd() * 2.8;
+      deco += `<circle class="tsh" cx="${(x + 1.6).toFixed(1)}" cy="${(y + 2.2).toFixed(1)}" r="${r.toFixed(1)}"/><circle class="tree" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>`;
+    }
+    for (let t = 0; t < 3; t++) { const a = rnd() * Math.PI * 2, d = I.r * (.75 + rnd() * .15); deco += `<ellipse class="rock" cx="${(I.x + Math.cos(a) * d * 1.12).toFixed(1)}" cy="${(I.y + Math.sin(a) * d * .88).toFixed(1)}" rx="${(1.6 + rnd() * 1.6).toFixed(1)}" ry="${(1.2 + rnd()).toFixed(1)}"/>`; }
     let slots = '';
     for (let k = 0; k < I.s; k++) {
-      const sx = I.x - (I.s * 13 - 3) / 2 + k * 13, own = rnd() < .35 ? FACS[Math.floor(rnd() * 3)].c : '';
-      slots += `<rect class="slot-b" x="${sx}" y="${I.y - 16}" width="10" height="10" rx="2"${own ? ` style="fill:${own}"` : ''}/>`;
+      const sx = I.x - (I.s * 13 - 3) / 2 + k * 13;
+      slots += `<rect class="slot-b" data-k="${k}" x="${sx}" y="${I.y - 16}" width="10" height="10" rx="2"/>`;
     }
     const su = SUITS[i % 3];
-    isl += `<g class="isle" data-i="${i}"><path class="beach" d="${shape}"/><path class="grass" d="${shape}"/>${trees}${slots}<text x="${I.x}" y="${I.y + I.r * .62}">${I.n}</text>` +
+    isl += `<g class="isle" data-i="${i}"><path class="beach" d="${shape}"/><path class="wet" d="${shape}"/><path class="grass" d="${inner}"/><path class="hill" d="${core}"/><path class="grain" d="${inner}"/>${deco}${slots}<text x="${I.x}" y="${I.y + I.r * .62}">${I.n}</text>` +
       `<g class="suit"><circle cx="${I.x - I.r * .95}" cy="${I.y - I.r * .55}" r="7.5" style="fill:${su[1]}"/><text x="${I.x - I.r * .95}" y="${I.y - I.r * .55 + 3.2}">${su[0][0].toUpperCase()}</text></g></g>`;
   });
   // pista de puntos de 0 a 30: abajo de izquierda a derecha y sube por el borde derecho
@@ -490,11 +515,41 @@ function boardSVG() {
   for (let k = 0; k <= 30; k++) { const [x, y] = cell(k); track += `<g class="tcell${k % 5 === 0 ? ' five' : ''}"><rect x="${x}" y="${y}" width="21" height="21" rx="3"/><text x="${x + 10.5}" y="${y + 14.5}">${k}</text></g>`; }
   [[0, 3], [1, 7], [2, 7]].forEach(([f, k], j) => { const [x, y] = cell(k); track += `<circle class="score" cx="${x + 6 + j % 2 * 9}" cy="${y + 6 + (j > 1) * 9}" r="5" style="fill:${FACS[f].c}"/>`; });
   return `<svg viewBox="0 0 540 340" aria-label="Tablero de islas">
-    <defs><pattern id="waves" width="34" height="14" patternUnits="userSpaceOnUse"><path d="M0 8q8.5-6 17 0t17 0" class="wave"/></pattern></defs>
-    <rect class="sea" width="540" height="340" rx="14"/><rect width="540" height="340" rx="14" fill="url(#waves)"/>
-    ${water}${links}${isl}${track}
+    <defs>
+      <radialGradient id="gSea" cx="45%" cy="40%" r="75%"><stop offset="0" class="s-sea2"/><stop offset="1" class="s-sea"/></radialGradient>
+      <radialGradient id="gGrass" cx="35%" cy="30%" r="80%"><stop offset="0" class="s-grass-hi"/><stop offset=".55" class="s-grass"/><stop offset="1" class="s-grass-lo"/></radialGradient>
+      <radialGradient id="gHill" cx="35%" cy="30%" r="70%"><stop offset="0" class="s-hill-hi"/><stop offset="1" class="s-hill"/></radialGradient>
+      <radialGradient id="gTree" cx="35%" cy="30%" r="70%"><stop offset="0" class="s-tree-hi"/><stop offset="1" class="s-tree"/></radialGradient>
+      <radialGradient id="gVig" cx="50%" cy="45%" r="70%"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient>
+      <linearGradient id="gLight" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>
+      <filter id="fBlur6" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+      <filter id="fBlur3" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3"/></filter>
+      <filter id="fBlur1"><feGaussianBlur stdDeviation="1"/></filter>
+      <filter id="fCaustic" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="turbulence" baseFrequency=".018 .045" numOctaves="3" seed="4"/>
+        <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -2.6 1.25"/>
+      </filter>
+      <filter id="fGrain" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="9" result="n"/>
+        <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.9 .55"/>
+        <feComposite in2="SourceGraphic" operator="in"/>
+      </filter>
+      <pattern id="waves" width="34" height="14" patternUnits="userSpaceOnUse"><path d="M0 8q8.5-6 17 0t17 0" class="wave"/></pattern>
+    </defs>
+    <rect class="sea" width="540" height="340" rx="14"/>
+    <rect width="540" height="340" rx="14" filter="url(#fCaustic)" class="caustic"/>
+    <rect width="540" height="340" rx="14" fill="url(#waves)"/>
+    <g class="shallows" filter="url(#fBlur6)">${water}</g>
+    <g class="ishadow" filter="url(#fBlur3)">${shadows}</g>
+    ${REG.map((R, j) => `<path class="shoal" d="${blob(R.x, R.y, 15, seeded(j + 70))}" filter="url(#fBlur3)"/>`).join('')}
+    ${links}
+    ${REG.map((R, j) => `<g class="reg" data-r="${j}"><circle class="reg-hit" cx="${R.x}" cy="${R.y}" r="17"/><path class="hex" d="M${R.x} ${R.y - 10}l8.7 5v10l-8.7 5-8.7-5v-10z"/><text x="${R.x}" y="${R.y + 3.6}">${R.l}</text></g>`).join('')}
+    ${isl}
+    <rect width="540" height="340" rx="14" fill="url(#gLight)" pointer-events="none"/>
+    <rect width="540" height="340" rx="14" fill="url(#gVig)" pointer-events="none"/>
+    ${track}
     <g class="key" transform="translate(362 2)"><rect width="172" height="18" rx="5"/>
-      <line class="bridge-rope" x1="8" y1="9" x2="26" y2="9"/><line class="bridge" x1="8" y1="9" x2="26" y2="9"/><text x="31" y="12.5">puente</text>
+      <line class="bridge" x1="8" y1="9" x2="26" y2="9"/><text x="31" y="12.5">puente</text>
       <path class="lane" d="M78 9h22"/><path class="route" d="M78 9h22"/><text x="105" y="12.5">ruta de barco</text></g>
     <text class="bname" x="527" y="300" text-anchor="end">Mar de las Siete Nieblas</text></svg>`;
 }
@@ -505,27 +560,53 @@ board.className = 'board';
 board.innerHTML = boardSVG();
 table.insertBefore(board, shadowsEl);
 const pieces = [];
-const OFF = [[-11, 0], [11, 0], [0, 11], [-11, 13], [11, 13]];
-function islandPos(i, k) { const I = ISL[i], o = OFF[k % OFF.length]; return {x: BX + I.x + o[0], y: BY + I.y + o[1]}; }
-function makePiece(fi, isle, pawn) {
+let dragged = false;
+// Lugares dentro de cada isla: dos filas de cinco debajo de los edificios; si se llenan, se apilan
+const OFF = [0, 1].flatMap(r => [-22, -11, 0, 11, 22].map(x => [x + r * 5.5, 3 + r * 12]));
+const ROFF = [[0, 14], [-11, 9], [11, 9], [-7, 19], [7, 19]];
+function islandPos(i, k) {
+  if (i >= 100) { const R = REG[i - 100], o = ROFF[k % ROFF.length]; return {x: BX + R.x + o[0], y: BY + R.y + o[1] - 6, z: 2 + Math.floor(k / ROFF.length) * 7}; }
+  const I = ISL[i], o = OFF[k % OFF.length];
+  return {x: BX + I.x + o[0] * Math.min(1, I.r / 34), y: BY + I.y + o[1], z: 2 + Math.floor(k / OFF.length) * 7};
+}
+const slotPos = (i, k) => { const I = ISL[i]; return {x: BX + I.x - (I.s * 13 - 3) / 2 + k * 13 + 5, y: BY + I.y - 11, z: 2}; };
+// kind: 'war' guerrero (disco), 'pawn' peón, 'bld' edificio (va en un lugar para construir), 'tok' ficha plana
+const KINDS = {war: 'Guerrero', pawn: 'Peón', bld: 'Edificio', tok: 'Ficha'};
+// Siluetas propias que miran a la cámara: soldado con lanza, viajero con capucha y bastón, casita con techo
+const FIG = {
+  war:  {vb: '0 0 20 30', d: 'M10 1.5a4.2 4.2 0 1 1 0 8.4a4.2 4.2 0 1 1 0-8.4zM5.2 11.5h9.6l1.6 9.5h-2.6l.6 8H5.6l.6-8H3.6z', x: '<path class="spear" d="M17.5 2v26M17.5 1l1.6 3.2h-3.2z"/>'},
+  pawn: {vb: '0 0 22 34', d: 'M11 1c3.6 0 6 2.8 6 6.4c0 1.6-.5 3-1.3 4.1l3.3 21H3l3.3-21C5.5 10.4 5 9 5 7.4C5 3.8 7.4 1 11 1z', x: '<path class="staff" d="M20 6v27"/><circle class="face" cx="11" cy="8" r="2.4"/>'},
+  bld:  {vb: '0 0 22 22', d: 'M11 1.5l9.5 8.2H18V21H4V9.7H1.5z', x: '<path class="roofline" d="M1.5 9.7L11 1.5l9.5 8.2"/><rect class="win" x="8" y="13" width="6" height="8" rx="1"/>'}
+};
+function makePiece(fi, isle, kind = 'war', slot) {
   const el = document.createElement('div');
-  el.className = 'pc' + (pawn ? ' pawn' : '');
+  el.className = 'pc ' + kind;
   el.style.setProperty('--k', FACS[fi].c);
-  el.innerHTML = '<i></i><i></i><i></i><i class="top"></i>' +
-    (pawn ? `<svg class="fig" viewBox="0 0 20 30"><circle cx="10" cy="6" r="5.5"/><path d="M6 12h8l4 17H2z"/></svg>` : '');
+  const layers = {tok: 3, bld: 2, war: 2, pawn: 2}[kind];
+  el.innerHTML = '<b class="sh"></b>' + '<i></i>'.repeat(layers) + '<i class="top"></i>' +
+    (FIG[kind] ? `<svg class="fig" viewBox="${FIG[kind].vb}"><path class="body" d="${FIG[kind].d}"/><path class="shade" d="${FIG[kind].d}"/>${FIG[kind].x || ''}</svg>` : '') +
+    (kind === 'tok' ? `<svg class="emb" viewBox="0 0 40 40">${SHAPE[FACS[fi].sh]}</svg>` : '') +
+    (kind === 'bld' ? `<svg class="emb door" viewBox="0 0 40 40">${SHAPE[FACS[fi].sh]}</svg>` : '');
   piecesEl.append(el);
-  const p = {el, isle, fi};
+  const p = {el, isle, fi, kind, slot};
   pieces.push(p);
-  el.addEventListener('click', e => { e.stopPropagation(); audio(); selectPiece(p); });
+  el.addEventListener('click', e => { e.stopPropagation(); if (dragged) return; audio(); pieceTap(p); });
   return p;
 }
-function occupants(i, except) { return pieces.filter(p => p.isle === i && p !== except); }
+function occupants(i, except) { return pieces.filter(p => p.isle === i && p !== except && p.kind !== 'bld'); }
 function placePieces() {
-  ISL.forEach((_, i) => occupants(i).forEach((p, k) => { const t = islandPos(i, k); gsap.set(p.el, {x: t.x, y: t.y, z: 2}); }));
+  [...ISL.keys(), ...REG.map((_, j) => 100 + j)].forEach(i => occupants(i).forEach((p, k) => gsap.set(p.el, islandPos(i, k))));
+  pieces.filter(p => p.kind === 'bld').forEach(p => gsap.set(p.el, slotPos(p.isle, p.slot)));
 }
-[[0, 0], [0, 4], [0, 4], [0, 7], [1, 3], [1, 6], [1, 6], [1, 10], [2, 2], [2, 9]].forEach(([f, i]) => makePiece(f, i, false));
-makePiece(3, 5, true); makePiece(2, 8, true);
-placePieces();
+const freeSlot = i => { for (let k = 0; k < ISL[i].s; k++) if (!pieces.some(p => p.kind === 'bld' && p.isle === i && p.slot === k)) return k; return -1; };
+function startPieces() {
+  [[0, 0], [0, 4], [0, 4], [0, 7], [1, 3], [1, 6], [1, 6], [1, 10], [2, 2], [2, 9]].forEach(([f, i]) => makePiece(f, i, 'war'));
+  makePiece(3, 5, 'pawn'); makePiece(2, 8, 'pawn');
+  [[0, 0], [0, 7], [1, 6], [1, 3], [2, 9], [2, 9]].forEach(([f, i]) => makePiece(f, i, 'bld', freeSlot(i)));
+  makePiece(0, 4, 'tok'); makePiece(2, 2, 'tok');
+  placePieces();
+}
+startPieces();
 
 let selected = null;
 function selectPiece(p) {
@@ -546,8 +627,28 @@ function route(a, b, p) {
   const path = []; for (let c = b; c !== -1 && c !== undefined; c = prev[c]) path.unshift(c);
   return path.slice(1);
 }
+// Un salto directo entre una isla y un bajío vecino
+function hopTo(p, to) {
+  const a = p.isle, R = to >= 100 ? REG[to - 100] : REG[a - 100], other = to >= 100 ? a : to;
+  if (a >= 100 && to >= 100 || !R.c.includes(other)) { float(p, 'Solo a un bajío que toque esa isla', 'no'); return Promise.resolve(); }
+  if (p.fi !== WANDER && to >= 100) { blocked(p, 'Solo el Errante entra a los bajíos'); return Promise.resolve(); }
+  const t = islandPos(to, occupants(to, p).length), s = STY[style];
+  p.isle = to;
+  gsap.killTweensOf(p.el);
+  const tl = gsap.timeline();
+  tl.to(p.el, {x: t.x, y: t.y, duration: .5, ease: s.move}, 0)
+    .to(p.el, {z: 50, duration: .22, ease: s.lift}, 0)
+    .to(p.el, {z: t.z, duration: .28, ease: s.land}, .22)
+    .call(snd, ['thump', .45], [], .48)
+    .call(() => occupants(a).forEach((q, k) => gsap.to(q.el, {...islandPos(a, k), duration: .25})));
+  return tl;
+}
 function movePiece(p, to) {
-  p = p || pieces[Math.floor(Math.random() * pieces.length)];
+  if (!p) { const mob = pieces.filter(q => q.kind !== 'bld'); p = mob[Math.floor(Math.random() * mob.length)]; }
+  if (!p || p.kind === 'bld') return Promise.resolve();
+  if (to !== undefined && (to >= 100 || p.isle >= 100)) return hopTo(p, to);
+  if (to === undefined && p.isle >= 100) to = REG[p.isle - 100].c[0];
+  if (to !== undefined && (to >= 100 || p.isle >= 100)) return hopTo(p, to);
   if (to === undefined) { const nb = nbFor(p); to = nb[Math.floor(Math.random() * nb.length)]; }
   const steps = route(p.isle, to, p), s = STY[style];
   if (!steps.length) { if (to !== p.isle) blocked(p); return Promise.resolve(); }
@@ -586,12 +687,12 @@ function movePiece(p, to) {
   return tl;
 }
 // Cartelito que sube y se desvanece sobre una pieza
-function float(p, text, cls) {
+function float(p, text, cls, at) {
   const el = document.createElement('div');
   el.className = 'float ' + cls;
   el.textContent = text;
   piecesEl.append(el);
-  const x = gsap.getProperty(p.el, 'x'), y = gsap.getProperty(p.el, 'y');
+  const x = at ? at.x : gsap.getProperty(p.el, 'x'), y = at ? at.y : gsap.getProperty(p.el, 'y');
   gsap.timeline({onComplete: () => el.remove()})
     .set(el, {x, y, z: 30, rotationX: -cam.tilt * .9, opacity: 0})
     .to(el, {z: 70, opacity: 1, duration: .35, ease: 'power2.out'})
@@ -600,7 +701,7 @@ function float(p, text, cls) {
 // Alquiler del barco: una moneda vuela de la pieza a una ficha del Gremio
 function pay(p) {
   float(p, '1 moneda al Gremio', 'coin');
-  const g = pieces.find(q => q.fi === GUILD);
+  const g = pieces.find(q => q.fi === GUILD && q.kind !== 'bld');
   if (!g) return;
   const c = document.createElement('div');
   c.className = 'coin-fly';
@@ -612,19 +713,62 @@ function pay(p) {
     .to(c, {z: 8, duration: .35, ease: 'power2.in'}, .35)
     .call(snd, ['flick', .4]);
 }
-function blocked(p) {
-  float(p, 'Sin puente: necesita barco', 'no');
+function blocked(p, msg = 'Sin puente: necesita barco') {
+  float(p, msg, 'no');
   const x = gsap.getProperty(p.el, 'x');
   gsap.timeline().to(p.el, {x: x - 4, duration: .05}).to(p.el, {x: x + 4, duration: .06, repeat: 3, yoyo: true}).to(p.el, {x, duration: .05});
 }
 $('#rent').addEventListener('change', e => { audio(); rent = e.target.checked; });
 
+/* ---------- Vista del tablero: agregar, mover y quitar fichas ---------- */
+const edit = {fi: 0, kind: 'war', tool: 'add'};
+const inBoardView = () => body.dataset.vista === 'tablero';
+function pieceTap(p) {
+  if (inBoardView() && edit.tool === 'del') return removePiece(p);
+  if (inBoardView() && edit.tool === 'add') return float(p, 'Elegí Mover para llevarla a otra isla', 'info');
+  if (p.kind === 'bld') return float(p, 'Los edificios no se mueven', 'no');
+  selectPiece(p);
+}
+function addPiece(i, slot) {
+  let p, t;
+  if (edit.kind === 'bld') {
+    const k = slot !== undefined && !pieces.some(q => q.kind === 'bld' && q.isle === i && q.slot === slot) ? slot : freeSlot(i);
+    if (k < 0) return float(null, 'Sin lugar para construir', 'no', slotPos(i, 0));
+    p = makePiece(edit.fi, i, 'bld', k);
+    t = slotPos(i, k);
+  } else {
+    p = makePiece(edit.fi, i, edit.kind);
+    t = islandPos(i, occupants(i, p).length);
+  }
+  gsap.set(p.el, {x: t.x, y: t.y, z: 120, opacity: 0});
+  gsap.timeline().to(p.el, {opacity: 1, duration: .15}).to(p.el, {z: t.z, duration: .45, ease: STY[style].land}, 0).call(snd, ['thump', .4], [], .4);
+  countPieces();
+}
+function removePiece(p) {
+  pieces.splice(pieces.indexOf(p), 1);
+  if (selected === p) selected = null;
+  snd('flick', .4);
+  gsap.to(p.el, {z: 90, opacity: 0, scale: .6, duration: .35, ease: 'power2.in', onComplete: () => p.el.remove()});
+  if (p.kind !== 'bld') occupants(p.isle).forEach((q, k) => gsap.to(q.el, {...islandPos(p.isle, k), duration: .25}));
+  countPieces();
+}
+function countPieces() {
+  const el = $('#pcount'); if (!el) return;
+  el.innerHTML = FACS.map((f, fi) => { const n = pieces.filter(p => p.fi === fi).length; return `<span style="--k:${f.c}"><i></i>${n}</span>`; }).join('');
+}
 board.addEventListener('click', e => {
-  const g = e.target.closest('.isle');
-  if (!g || !selected) return;
+  if (dragged) return;
+  const r = e.target.closest('.reg'), g = r || e.target.closest('.isle');
+  if (!g) return;
   audio();
+  const i = r ? 100 + +r.dataset.r : +g.dataset.i;
+  if (inBoardView() && edit.tool === 'add') {
+    if (r && edit.kind === 'bld') return float(null, 'En el agua no se construye', 'no', islandPos(i, 0));
+    const sl = e.target.closest('.slot-b'); return addPiece(i, sl ? +sl.dataset.k : undefined);
+  }
+  if (!selected) return;
   const p = selected; selectPiece(p);
-  movePiece(p, +g.dataset.i);
+  movePiece(p, i);
 });
 
 const dice = [0, 1].map(i => {
@@ -777,12 +921,64 @@ $('#vistas').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   body.dataset.vista = b.dataset.vista;
   $('#vistas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  if (b.dataset.vista === 'tablero') {
+    stopDemo();
+    if (!boardOn()) { $('#boardOn').checked = true; setBoard(true); }
+    Object.assign(view, {zoom: 1, x: 0, y: 0});
+    goCam(22);
+    fitStage(); countPieces();
+    return;
+  }
   if (b.dataset.vista === 'pantallas') {
     stopDemo();
     requestAnimationFrame(placePills);
     gsap.from('.sheet', {y: 30, opacity: 0, duration: .5, stagger: .08, ease: 'power2.out', clearProps: 'transform,opacity'});
   } else fitStage();
 });
+
+/* ---------- Herramientas de la vista Tablero ---------- */
+$('#facpick').innerHTML = FACS.map((f, i) => `<button data-fi="${i}" class="${i ? '' : 'on'}" style="--k:${f.c}"><i></i>${f.n}</button>`).join('');
+const pick = (sel, key, attr, conv = v => v) => $(sel).addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  edit[key] = conv(b.dataset[attr]);
+  $(sel).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  if (key === 'tool' && selected) selectPiece(selected);
+  body.dataset.tool = edit.tool;
+});
+pick('#tools', 'tool', 'tool'); pick('#facpick', 'fi', 'fi', Number); pick('#kinds', 'kind', 'kind');
+body.dataset.tool = edit.tool;
+function zoomTo(z) { view.zoom = Math.max(.8, Math.min(4, z)); fitStage(); }
+$('#bZoomIn').addEventListener('click', () => { view.x *= 1.35; view.y *= 1.35; zoomTo(view.zoom * 1.35); });
+$('#bZoomOut').addEventListener('click', () => { view.x /= 1.35; view.y /= 1.35; zoomTo(view.zoom / 1.35); });
+$('#bCenter').addEventListener('click', () => { Object.assign(view, {zoom: 1, x: 0, y: 0}); fitStage(); });
+$('#bReset').addEventListener('click', act(() => {
+  pieces.splice(0).forEach(p => p.el.remove()); selected = null;
+  startPieces(); countPieces();
+}));
+// rueda para acercar hacia el puntero, arrastrar para mover
+stage.addEventListener('wheel', e => {
+  if (!inBoardView()) return;
+  e.preventDefault();
+  const r = stage.getBoundingClientRect(), cx = e.clientX - r.left - r.width / 2, cy = e.clientY - r.top - r.height / 2;
+  const f = e.deltaY < 0 ? 1.12 : 1 / 1.12, z0 = view.zoom;
+  view.zoom = Math.max(.8, Math.min(4, z0 * f));
+  const k = view.zoom / z0;
+  view.x = cx - (cx - view.x) * k; view.y = cy - (cy - view.y) * k;
+  fitStage();
+}, {passive: false});
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  if (!inBoardView() || e.button) return;
+  drag = {x: e.clientX, y: e.clientY, vx: view.x, vy: view.y}; dragged = false;
+});
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!dragged && Math.hypot(dx, dy) < 6) return;
+  dragged = true; stage.classList.add('panning');
+  view.x = drag.vx + dx; view.y = drag.vy + dy; fitStage();
+});
+window.addEventListener('pointerup', () => { if (!drag) return; drag = null; stage.classList.remove('panning'); setTimeout(() => { dragged = false; }, 0); });
 
 /* ---------- Inicio ---------- */
 build();

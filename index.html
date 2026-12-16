@@ -11,6 +11,9 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-board="on" data-amb="clasico" data-baraja="propia" data-forma="propia" data-ui="ios" data-vista="mesa">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="pcShade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>
+</defs></svg>
 
 <main class="app">
   <section class="stage" id="stage" aria-label="Mesa de juego">
@@ -40,8 +43,9 @@
 
     <div class="group">
       <h2>Qué ver</h2>
-      <div class="seg two" id="vistas">
+      <div class="seg" id="vistas">
         <button data-vista="mesa" class="on">Mesa 3D</button>
+        <button data-vista="tablero">Tablero</button>
         <button data-vista="pantallas">Pantallas</button>
       </div>
     </div>
@@ -72,12 +76,36 @@
       <p class="tip">Tocá una pieza y después una isla. Los puentes los usa cualquiera. Las rutas de barco son del Gremio del Río (naranja): las demás solo pasan si alquilan, y le pagan una moneda.</p>
     </div>
 
+    <div class="group only-tablero">
+      <h2>Fichas</h2>
+      <div class="seg" id="tools">
+        <button data-tool="add" class="on">Agregar</button>
+        <button data-tool="move">Mover</button>
+        <button data-tool="del">Quitar</button>
+      </div>
+      <div class="facpick" id="facpick"></div>
+      <div class="seg four" id="kinds">
+        <button data-kind="war" class="on">Guerrero</button>
+        <button data-kind="pawn">Peón</button>
+        <button data-kind="bld">Edificio</button>
+        <button data-kind="tok">Ficha</button>
+      </div>
+      <div class="pcount" id="pcount"></div>
+      <div class="actions">
+        <button id="bZoomIn">Acercar</button>
+        <button id="bZoomOut">Alejar</button>
+        <button id="bCenter">Centrar</button>
+        <button id="bReset">Volver al inicio</button>
+      </div>
+      <p class="tip">Con Agregar, tocá una isla para poner la pieza. Los edificios van en los cuadraditos de cada isla. Arrastrá para moverte y usá la rueda o los botones para acercarte.</p>
+    </div>
+
     <div class="group only-mesa">
       <h2>Ambientación</h2>
       <div class="ambs" id="ambs"></div>
     </div>
 
-    <div class="group">
+    <div class="group only-cards">
       <h2>Cartas</h2>
       <label class="select">Baraja
         <select id="baraja">
@@ -106,7 +134,7 @@
       <label class="slider">Velocidad <input type="range" id="speed" min="0.4" max="2" step="0.1" value="1"><output id="speedOut">1×</output></label>
     </div>
 
-    <div class="group only-mesa">
+    <div class="group only-mesa only-cards">
       <h2>Acciones</h2>
       <div class="actions">
         <button class="primary" id="bDeal">Repartir</button>
