@@ -7,13 +7,14 @@ Página de prueba para comparar estéticas y animaciones del juego de cartas. No
 - **Cámara:** vista cenital, tres cuartos y primera persona (sentado a la mesa), más una inclinación libre.
 - **Ambientaciones:** paño clásico, taberna de madera, moderno oscuro, pergamino y nocturno.
 - **Cartas:** la forma del juego (banda de color arriba, título, texto y costo en un círculo), baraja francesa o española, y varias proporciones.
+- **Tablero de islas:** un archipiélago propio de 11 islas, cada una con su palo, lugares para construir y conexiones limitadas. Las islas se unen por puentes (los usa cualquiera) y por rutas de barco con muelles, que son del Gremio del Río: las demás facciones solo pasan si alquilan el barco y le pagan una moneda. Tiene pista de puntos de 0 a 30, fichas y peones que se mueven de isla en isla (o navegan por la ruta) y dados.
 - **Pantallas:** armar la partida, panel de facción con su pista de progreso, resumen de la mesa y la mano, todas interactivas.
 - **Estilos de interfaz:** plano (como hoy), iPhone / Mac con botones en relieve, juego de mesa (papel y madera) y vidrio oscuro.
 - **Animaciones:** repartir, jugar una carta (vuela, gira y cae con rebote y sombra), el rival juega y la carta se da vuelta en el aire, recoger la baza, barajar, y una demo automática.
 - **Estilo de movimiento:** con rebote, suave, arcade o seco, y control de velocidad.
 - **Sonidos** sintetizados en el navegador, sin archivos.
 
-Tocá una carta de tu mano para jugarla.
+Tocá una carta de tu mano para jugarla. En el tablero, tocá una pieza y después una isla.
 
 ## Cómo está hecho
 

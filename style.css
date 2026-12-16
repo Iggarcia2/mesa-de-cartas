@@ -328,3 +328,78 @@ body[data-ui="vidrio"] .fac svg,body[data-ui="vidrio"] .slot .hex{fill:color-mix
   .slot span,.slot b{font-size:11px}
 }
 @media (prefers-reduced-motion:reduce){.segc .pill,.mc,.fac .tick{transition:none}}
+
+/* =========================================================
+   Tablero de islas, piezas y dados
+   ========================================================= */
+body{--b-sea:#2f7fa8;--b-sea2:#3f95bf;--b-wave:rgba(255,255,255,.18);--b-shallow:#6cc3d8;--b-beach:#e9d6a0;--b-grass:#5d9e4a;--b-tree:#2f6b2c;--b-rope:#5a3a1a;--b-plank:#b98a52;--b-route:rgba(255,255,255,.75);--b-ink:#173022;--b-frame:#6b4a2a;--b-cell:rgba(255,255,255,.85);--b-slot:#fff8e6}
+body[data-amb="taberna"]{--b-sea:#3d6f7c;--b-sea2:#4c8492;--b-shallow:#7fb2b2;--b-beach:#e4c98f;--b-grass:#7d8f43;--b-tree:#4b5a24;--b-frame:#3b210d;--b-cell:#f3e6c8;--b-ink:#2b1a0d}
+body[data-amb="moderno"]{--b-sea:#16323b;--b-sea2:#1b3d48;--b-wave:rgba(64,224,208,.12);--b-shallow:#1f5560;--b-beach:#40e0d0;--b-grass:#2a3038;--b-tree:#3b434e;--b-rope:#40e0d0;--b-plank:#2a3038;--b-route:rgba(64,224,208,.8);--b-ink:#e8f6f4;--b-frame:#333841;--b-cell:#2a3038;--b-slot:#13161b}
+body[data-amb="pergamino"]{--b-sea:#c9b98a;--b-sea2:#d6c69a;--b-wave:rgba(90,60,20,.25);--b-shallow:#dccb9c;--b-beach:#8a6a3a;--b-grass:#efe2bc;--b-tree:#8a6a3a;--b-rope:#5a3a1a;--b-plank:#a07a44;--b-route:rgba(90,50,10,.7);--b-ink:#3a2411;--b-frame:#4a3c2e;--b-cell:#f3e7c6;--b-slot:#f7eed6}
+body[data-amb="nocturno"]{--b-sea:#141a4a;--b-sea2:#1b225c;--b-wave:rgba(185,176,255,.15);--b-shallow:#26307a;--b-beach:#a9a3d8;--b-grass:#2e5a52;--b-tree:#1d3d38;--b-rope:#0c0f2c;--b-plank:#6f6aa8;--b-route:rgba(241,231,176,.8);--b-ink:#f4f2ff;--b-frame:#2b2660;--b-cell:#2c2a6e;--b-slot:#1d1a4a}
+
+.board{position:absolute;left:230px;top:140px;width:540px;height:340px;transform:translateZ(1px);border-radius:18px;box-shadow:0 0 0 6px var(--b-frame),0 14px 30px rgba(0,0,0,.45)}
+body[data-board="off"] .board,body[data-board="off"] .pc,body[data-board="off"] .die{display:none}
+.board svg{display:block;width:100%;height:100%}
+.board .sea{fill:var(--b-sea)}
+.board .wave{fill:none;stroke:var(--b-wave);stroke-width:1.4}
+.board .shallow{fill:var(--b-shallow);opacity:.55}
+.board .beach{fill:var(--b-beach);stroke:var(--b-beach);stroke-width:7;stroke-linejoin:round}
+.board .grass{fill:var(--b-grass)}
+.board .tree{fill:var(--b-tree)}
+.board .bridge-rope{stroke:var(--b-rope);stroke-width:10}
+.board .bridge{stroke:var(--b-plank);stroke-width:7;stroke-dasharray:3 1.6}
+.board .route{fill:none;stroke:var(--b-route);stroke-width:2;stroke-dasharray:5 5}
+.board .boat path{fill:var(--b-rope)}
+.board .boat .sail{fill:#fff8e6}
+.board .slot-b{fill:var(--b-slot);stroke:var(--b-ink);stroke-width:1;stroke-opacity:.5}
+.board text{font:700 9px/1 Inter,sans-serif;fill:var(--b-ink);text-anchor:middle;paint-order:stroke;stroke:var(--b-grass);stroke-width:2.5px}
+.board .suit circle{stroke:rgba(0,0,0,.45);stroke-width:1.2}
+.board .suit text{fill:#fff;stroke:none;font-size:8px}
+.board .isle{cursor:pointer}
+.board .isle:hover .grass{filter:brightness(1.12)}
+.board .tcell rect{fill:var(--b-cell);stroke:var(--b-ink);stroke-opacity:.35}
+.board .tcell.five rect{stroke-opacity:.9;stroke-width:1.5}
+.board .tcell text{fill:var(--b-ink);stroke:none;font-size:8.5px}
+.board .score{stroke:rgba(0,0,0,.5);stroke-width:1.2}
+.board .bname{font:600 11px/1 var(--card-font);text-anchor:end;stroke:none;fill:var(--b-ink);opacity:.7}
+
+body[data-board="on"] .zone-pile{left:880px;top:205px;width:calc(var(--cw) + 40px);height:calc(var(--ch) + 30px);border-radius:16px}
+body[data-board="on"] .zone-done{top:425px}
+
+/* fichas: discos apilados dan grosor al inclinar la mesa */
+.pc{position:absolute;left:0;top:0;width:17px;height:17px;margin:-8.5px 0 0 -8.5px;transform-style:preserve-3d;cursor:pointer}
+.pc i{position:absolute;inset:0;border-radius:50%;background:color-mix(in srgb,var(--k) 60%,#000)}
+.pc i:nth-child(2){transform:translateZ(2px)}
+.pc i:nth-child(3){transform:translateZ(4px)}
+.pc i.top{transform:translateZ(6px);background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--k) 55%,#fff),var(--k) 60%);border:1px solid rgba(0,0,0,.35)}
+.pc.sel i.top{box-shadow:0 0 0 3px #fff,0 0 12px 3px var(--glow)}
+.pc .fig{position:absolute;left:50%;top:50%;width:18px;height:27px;margin:-27px 0 0 -9px;transform-origin:50% 100%;transform:translateZ(6px) rotateX(calc(var(--tilt,0) * -1.05deg));fill:var(--k);stroke:rgba(0,0,0,.45);stroke-width:1.2;overflow:visible}
+
+/* dados */
+.die{position:absolute;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;transform-style:preserve-3d}
+.df{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);padding:3px;border-radius:4px;background:#fbfaf5;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),inset 0 -2px 3px rgba(0,0,0,.12);backface-visibility:hidden}
+.df b{display:block;margin:1.3px;border-radius:50%}
+.df b.on{background:#1f1f24}
+.f0{transform:translateZ(11px)}.f5{transform:rotateY(180deg) translateZ(11px)}
+.f1{transform:rotateY(90deg) translateZ(11px)}.f4{transform:rotateY(-90deg) translateZ(11px)}
+.f2{transform:rotateX(90deg) translateZ(11px)}.f3{transform:rotateX(-90deg) translateZ(11px)}
+.tip{margin:0;color:#aab1bb;font-size:13px}
+.shadows,.cards{pointer-events:none}
+.card,.pc{pointer-events:auto}
+body[data-board="off"] .pieces{display:none}
+/* rutas de barco, muelles y cartelitos */
+.board .lane{fill:none;stroke:rgba(255,255,255,.22);stroke-width:9;stroke-linecap:round}
+body[data-amb="pergamino"] .board .lane{stroke:rgba(90,60,20,.18)}
+.board .route{stroke-width:2.4;stroke-dasharray:7 5}
+.board .dock rect{fill:var(--b-plank);stroke:var(--b-rope);stroke-width:.8}
+.board .dock circle{fill:var(--b-rope)}
+.board .key rect{fill:var(--b-cell);opacity:.88}
+.board .key text{fill:var(--b-ink);stroke:none;text-anchor:start;font-size:9px}
+.board .key .bridge-rope{stroke-width:7}.board .key .bridge{stroke-width:4.5}
+.board .key .lane{stroke:rgba(0,0,0,.12);stroke-width:7}
+.board .key .route{stroke:var(--b-sea)}
+.float{position:absolute;left:0;top:0;white-space:nowrap;transform-origin:50% 100%;margin:-22px 0 0 -60px;width:120px;text-align:center;font:700 11px/1 Inter,sans-serif;padding:5px 7px;border-radius:999px;color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.35);pointer-events:none}
+.float.coin{background:#b8860b}
+.float.no{background:#8a2a22}
+.coin-fly{position:absolute;left:0;top:0;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#e0a92a 55%,#8f6410);box-shadow:0 0 0 1px rgba(0,0,0,.3)}

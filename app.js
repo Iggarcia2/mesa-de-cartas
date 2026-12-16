@@ -8,7 +8,7 @@
 const $ = s => document.querySelector(s);
 const body = document.body;
 const stage = $('#stage'), fit = $('#fit'), table = $('#table');
-const cardsEl = $('#cards'), shadowsEl = $('#shadows');
+const cardsEl = $('#cards'), shadowsEl = $('#shadows'), piecesEl = $('#pieces');
 const rand = (a, b) => a + Math.random() * (b - a);
 const wait = s => new Promise(r => gsap.delayedCall(s, r));
 
@@ -88,6 +88,7 @@ const camK = () => cam.tilt / 64;
 function applyCam() {
   const k = camK();
   gsap.set(table, {rotationX: cam.tilt, z: k * 130, y: -k * 10});
+  body.style.setProperty('--tilt', cam.tilt.toFixed(1));
   $('#tilt').value = Math.round(cam.tilt);
   $('#tiltOut').textContent = Math.round(cam.tilt) + '°';
   // las cartas en mano se "paran" hacia la cámara a medida que se inclina la mesa
@@ -112,7 +113,8 @@ ro.observe(stage);
 
 /* ---------- Posiciones ---------- */
 function deckSlot(i)  { return {x: 120 + i * .12, y: 310 - i * .22, z: 2 + i * .7, rx: 0, rz: 0, s: 1}; }
-function doneSlot(i)  { return {x: 880 + i * .12, y: 310 - i * .22, z: 2 + i * .7, rx: 0, rz: rand(-5, 5), s: 1}; }
+const boardOn = () => body.dataset.board === 'on';
+function doneSlot(i)  { return {x: 880 + i * .12, y: (boardOn() ? 425 : 310) - i * .22, z: 2 + i * .7, rx: 0, rz: rand(-5, 5), s: 1}; }
 function handSlot(i, n) {
   const k = camK(), off = i - (n - 1) / 2, sp = Math.min(80, 440 / Math.max(n, 1));
   return {x: 500 + off * sp * (1 - .12 * k), y: 562 + off * off * 3 + k * 8, z: 14 + i * .6 + k * 64,
@@ -124,6 +126,7 @@ function oppSlot(i, n) {
           rx: -cam.tilt * .75, rz: 180 - off * 4, s: .9};
 }
 function pileSlot(i) {
+  if (boardOn()) return {x: 880 + rand(-18, 18), y: 205 + rand(-14, 14), z: 3 + i * 1.3, rx: 0, rz: rand(-20, 20), s: 1};
   return {x: 500 + rand(-45, 45), y: 300 + rand(-28, 28), z: 3 + i * 1.3, rx: 0, rz: rand(-32, 32), s: 1};
 }
 
@@ -313,7 +316,8 @@ async function demoLoop(id) {
     while (alive() && hand.length && opp.length) {
       await playCard(); await wait(.35);
       if (!alive()) break;
-      await oppPlay(); await wait(.8);
+      await oppPlay(); await wait(.5);
+      if (boardOn()) { await movePiece(); await wait(.3); }
       if (!alive()) break;
       await collect(); await wait(.4);
     }
@@ -408,10 +412,7 @@ $('#bDemo').addEventListener('click', act(() => {
   demoLoop(++demoId);
 }));
 
-/* =========================================================
-   Pantallas de interfaz (armar partida, facción, mesa, mano)
-   Nombres y textos de relleno.
-   ========================================================= */
+/* Facciones (nombres de relleno), usadas por el tablero y las pantallas */
 const FACS = [
   {n: 'Gremio del Río',    c: '#c0561e', sh: 'circle',  l: 'Fácil'},
   {n: 'Clan de la Cumbre', c: '#25508f', sh: 'tri',     l: 'Media'},
@@ -422,6 +423,244 @@ const SHAPE = {
   circle: '<circle cx="20" cy="20" r="14"/>', tri: '<path d="M20 5L36 34H4z"/>',
   diamond: '<path d="M20 3L37 20 20 37 3 20z"/>', pawn: '<circle cx="20" cy="10" r="7"/><path d="M14 18h12l5 19H9z"/>'
 };
+
+/* =========================================================
+   Tablero: archipiélago de islas unidas por puentes y rutas de barco
+   Diseño propio. Coordenadas del tablero: 540 × 340, ubicado en la mesa en (230, 140).
+   ========================================================= */
+const BX = 230, BY = 140;
+const ISL = [
+  {n: 'Faro', x: 70, y: 58, r: 32, s: 1},        {n: 'Coral', x: 192, y: 48, r: 29, s: 2},
+  {n: 'Gaviota', x: 322, y: 66, r: 35, s: 2},    {n: 'Niebla', x: 462, y: 54, r: 30, s: 1},
+  {n: 'Roca Alta', x: 108, y: 160, r: 37, s: 3}, {n: 'Mercado', x: 266, y: 166, r: 40, s: 2},
+  {n: 'Palmar', x: 424, y: 162, r: 34, s: 2},    {n: 'Arrecife', x: 56, y: 258, r: 28, s: 1},
+  {n: 'Tortuga', x: 186, y: 262, r: 33, s: 2},   {n: 'Puerto Viejo', x: 342, y: 262, r: 35, s: 3},
+  {n: 'Ballena', x: 476, y: 258, r: 29, s: 1}
+];
+// Puentes: los usa cualquiera. 'b' = ruta de barco (línea del Gremio del Río).
+const LINKS = [[0,1],[1,2],[2,3],[0,4,'b'],[1,5],[2,5],[3,6,'b'],[4,5],[5,6],[4,7,'b'],[4,8],[5,9],[6,9],[6,10,'b'],[7,8,'b'],[8,9,'b'],[9,10]];
+const GUILD = 0;                       // Gremio del Río: usa las rutas de barco como camino
+const DOCKS = new Set(LINKS.filter(l => l[2] === 'b').flat().filter(v => typeof v === 'number'));
+const LANE = {};                       // geometría de cada ruta de barco, para que la ficha navegue por la curva
+const NB = ISL.map((_, i) => LINKS.filter(l => l[0] === i || l[1] === i).map(l => l[0] === i ? l[1] : l[0]));
+
+function seeded(n) { return () => { n |= 0; n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function blob(cx, cy, r, rnd, k = 1) {
+  const pts = [];
+  for (let a = 0; a < 12; a++) { const ang = a / 12 * Math.PI * 2, rr = r * k * (.82 + rnd() * .3); pts.push([cx + Math.cos(ang) * rr * 1.15, cy + Math.sin(ang) * rr * .9]); }
+  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  let d = `M${mid(pts[11], pts[0]).map(v => v.toFixed(1))}`;
+  pts.forEach((p, i) => { const m = mid(p, pts[(i + 1) % 12]); d += `Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)}`; });
+  return d + 'Z';
+}
+function boardSVG() {
+  const rnd = seeded(7);
+  let water = '', links = '', isl = '', track = '';
+  LINKS.forEach(([a, b, t]) => {
+    const A = ISL[a], B = ISL[b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L;
+    const x1 = A.x + ux * A.r * .8, y1 = A.y + uy * A.r * .7, x2 = B.x - ux * B.r * .8, y2 = B.y - uy * B.r * .7;
+    if (t === 'b') {
+      const bend = (a + b) % 2 ? 22 : -22, mx = (x1 + x2) / 2 - uy * bend, my = (y1 + y2) / 2 + ux * bend;
+      LANE[a + '-' + b] = {a, b, mx, my};
+      const bx = mx * .5 + (x1 + x2) / 4, by = my * .5 + (y1 + y2) / 4;
+      const dock = (x, y) => `<g class="dock" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.atan2(uy, ux) * 180 / Math.PI).toFixed(0)})"><rect x="-6" y="-3" width="12" height="6" rx="1"/><circle cx="-5" cy="-4" r="1.3"/><circle cx="5" cy="-4" r="1.3"/><circle cx="-5" cy="4" r="1.3"/><circle cx="5" cy="4" r="1.3"/></g>`;
+      links += `<path class="lane" d="M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}"/><path class="route" d="M${x1} ${y1}Q${mx} ${my} ${x2} ${y2}"/>` +
+        dock(x1, y1) + dock(x2, y2) +
+        `<g class="boat" transform="translate(${bx.toFixed(1)} ${by.toFixed(1)})"><path d="M-7 0h14l-3 4h-8z"/><path class="sail" d="M0-1V-11L6-2z"/><path class="flag" d="M0-11h4l-1 1.5 1 1.5h-4z" style="fill:${FACS[GUILD].c}"/></g>`;
+    } else {
+      links += `<line class="bridge-rope" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line class="bridge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    }
+  });
+  ISL.forEach((I, i) => {
+    water += `<path class="shallow" d="${blob(I.x, I.y, I.r, seeded(i + 11), 1.32)}"/>`;
+    const shape = blob(I.x, I.y, I.r, seeded(i + 11));
+    let trees = '';
+    for (let t = 0; t < 4; t++) { const a = rnd() * Math.PI * 2, d = I.r * (.55 + rnd() * .25); trees += `<circle class="tree" cx="${(I.x + Math.cos(a) * d * 1.1).toFixed(1)}" cy="${(I.y + Math.sin(a) * d * .8).toFixed(1)}" r="${(3.5 + rnd() * 2.5).toFixed(1)}"/>`; }
+    let slots = '';
+    for (let k = 0; k < I.s; k++) {
+      const sx = I.x - (I.s * 13 - 3) / 2 + k * 13, own = rnd() < .35 ? FACS[Math.floor(rnd() * 3)].c : '';
+      slots += `<rect class="slot-b" x="${sx}" y="${I.y - 16}" width="10" height="10" rx="2"${own ? ` style="fill:${own}"` : ''}/>`;
+    }
+    const su = SUITS[i % 3];
+    isl += `<g class="isle" data-i="${i}"><path class="beach" d="${shape}"/><path class="grass" d="${shape}"/>${trees}${slots}<text x="${I.x}" y="${I.y + I.r * .62}">${I.n}</text>` +
+      `<g class="suit"><circle cx="${I.x - I.r * .95}" cy="${I.y - I.r * .55}" r="7.5" style="fill:${su[1]}"/><text x="${I.x - I.r * .95}" y="${I.y - I.r * .55 + 3.2}">${su[0][0].toUpperCase()}</text></g></g>`;
+  });
+  // pista de puntos de 0 a 30: abajo de izquierda a derecha y sube por el borde derecho
+  const cell = k => k < 20 ? [12 + k * 24.6, 313] : [513, 286 - (k - 20) * 27.2];
+  for (let k = 0; k <= 30; k++) { const [x, y] = cell(k); track += `<g class="tcell${k % 5 === 0 ? ' five' : ''}"><rect x="${x}" y="${y}" width="21" height="21" rx="3"/><text x="${x + 10.5}" y="${y + 14.5}">${k}</text></g>`; }
+  [[0, 3], [1, 7], [2, 7]].forEach(([f, k], j) => { const [x, y] = cell(k); track += `<circle class="score" cx="${x + 6 + j % 2 * 9}" cy="${y + 6 + (j > 1) * 9}" r="5" style="fill:${FACS[f].c}"/>`; });
+  return `<svg viewBox="0 0 540 340" aria-label="Tablero de islas">
+    <defs><pattern id="waves" width="34" height="14" patternUnits="userSpaceOnUse"><path d="M0 8q8.5-6 17 0t17 0" class="wave"/></pattern></defs>
+    <rect class="sea" width="540" height="340" rx="14"/><rect width="540" height="340" rx="14" fill="url(#waves)"/>
+    ${water}${links}${isl}${track}
+    <g class="key" transform="translate(362 2)"><rect width="172" height="18" rx="5"/>
+      <line class="bridge-rope" x1="8" y1="9" x2="26" y2="9"/><line class="bridge" x1="8" y1="9" x2="26" y2="9"/><text x="31" y="12.5">puente</text>
+      <path class="lane" d="M78 9h22"/><path class="route" d="M78 9h22"/><text x="105" y="12.5">ruta de barco</text></g>
+    <text class="bname" x="527" y="300" text-anchor="end">Mar de las Siete Nieblas</text></svg>`;
+}
+
+/* ---------- Piezas y dados ---------- */
+const board = document.createElement('div');
+board.className = 'board';
+board.innerHTML = boardSVG();
+table.insertBefore(board, shadowsEl);
+const pieces = [];
+const OFF = [[-11, 0], [11, 0], [0, 11], [-11, 13], [11, 13]];
+function islandPos(i, k) { const I = ISL[i], o = OFF[k % OFF.length]; return {x: BX + I.x + o[0], y: BY + I.y + o[1]}; }
+function makePiece(fi, isle, pawn) {
+  const el = document.createElement('div');
+  el.className = 'pc' + (pawn ? ' pawn' : '');
+  el.style.setProperty('--k', FACS[fi].c);
+  el.innerHTML = '<i></i><i></i><i></i><i class="top"></i>' +
+    (pawn ? `<svg class="fig" viewBox="0 0 20 30"><circle cx="10" cy="6" r="5.5"/><path d="M6 12h8l4 17H2z"/></svg>` : '');
+  piecesEl.append(el);
+  const p = {el, isle, fi};
+  pieces.push(p);
+  el.addEventListener('click', e => { e.stopPropagation(); audio(); selectPiece(p); });
+  return p;
+}
+function occupants(i, except) { return pieces.filter(p => p.isle === i && p !== except); }
+function placePieces() {
+  ISL.forEach((_, i) => occupants(i).forEach((p, k) => { const t = islandPos(i, k); gsap.set(p.el, {x: t.x, y: t.y, z: 2}); }));
+}
+[[0, 0], [0, 4], [0, 4], [0, 7], [1, 3], [1, 6], [1, 6], [1, 10], [2, 2], [2, 9]].forEach(([f, i]) => makePiece(f, i, false));
+makePiece(3, 5, true); makePiece(2, 8, true);
+placePieces();
+
+let selected = null;
+function selectPiece(p) {
+  if (selected) selected.el.classList.remove('sel');
+  selected = selected === p ? null : p;
+  if (selected) { selected.el.classList.add('sel'); gsap.fromTo(p.el, {z: 2}, {z: 14, duration: .18, yoyo: true, repeat: 1, ease: 'power2.out'}); }
+  hideHint();
+}
+// Quién puede usar cada conexión: puentes todos; barcos el Gremio, o cualquiera si alquila.
+let rent = false;
+const lane = (a, b) => LANE[a + '-' + b] || LANE[b + '-' + a];
+const canUse = (p, a, b) => !lane(a, b) || p.fi === GUILD || rent;
+const nbFor = p => NB[p.isle].filter(n => canUse(p, p.isle, n));
+function route(a, b, p) {
+  const prev = {[a]: -1}, q = [a];
+  while (q.length) { const c = q.shift(); if (c === b) break; for (const n of NB[c]) if (!(n in prev) && canUse(p, c, n)) { prev[n] = c; q.push(n); } }
+  if (!(b in prev)) return [];
+  const path = []; for (let c = b; c !== -1 && c !== undefined; c = prev[c]) path.unshift(c);
+  return path.slice(1);
+}
+function movePiece(p, to) {
+  p = p || pieces[Math.floor(Math.random() * pieces.length)];
+  if (to === undefined) { const nb = nbFor(p); to = nb[Math.floor(Math.random() * nb.length)]; }
+  const steps = route(p.isle, to, p), s = STY[style];
+  if (!steps.length) { if (to !== p.isle) blocked(p); return Promise.resolve(); }
+  gsap.killTweensOf(p.el);
+  const tl = gsap.timeline();
+  let at = 0, cur = p.isle;
+  steps.forEach(isle => {
+    const t = islandPos(isle, occupants(isle, p).length), L = lane(cur, isle);
+    if (L) {
+      // navega por la ruta: sigue la curva del dibujo, casi a ras del agua
+      const f = islandPos(cur, 0), d = .9, o = {t: 0}, cx = BX + L.mx, cy = BY + L.my;
+      if (p.fi !== GUILD) tl.call(pay, [p], at);
+      tl.to(o, {t: 1, duration: d, ease: 'sine.inOut', onUpdate() {
+          const u = o.t, v = 1 - u;
+          gsap.set(p.el, {x: v * v * f.x + 2 * v * u * cx + u * u * t.x, y: v * v * f.y + 2 * v * u * cy + u * u * t.y, z: 3 + Math.sin(u * Math.PI * 6) * 1.5});
+        }}, at)
+        .call(snd, ['swish', .35], at)
+        .call(snd, ['thump', .3], at + d * .95);
+      at += d;
+    } else {
+      const d = .42;
+      tl.to(p.el, {x: t.x, y: t.y, duration: d, ease: s.move}, at)
+        .to(p.el, {z: 46, duration: d * .45, ease: s.lift}, at)
+        .to(p.el, {z: 2, duration: d * .55, ease: s.land}, at + d * .45)
+        .call(snd, ['thump', .45], at + d * .9);
+      at += d;
+    }
+    cur = isle;
+  });
+  tl.set(p.el, {x: islandPos(to, occupants(to, p).length).x, y: islandPos(to, occupants(to, p).length).y, z: 2});
+  const from = p.isle;
+  p.isle = to;
+  tl.call(() => {
+    occupants(from).forEach((q, k) => { const t = islandPos(from, k); gsap.to(q.el, {x: t.x, y: t.y, duration: .25}); });
+  });
+  return tl;
+}
+// Cartelito que sube y se desvanece sobre una pieza
+function float(p, text, cls) {
+  const el = document.createElement('div');
+  el.className = 'float ' + cls;
+  el.textContent = text;
+  piecesEl.append(el);
+  const x = gsap.getProperty(p.el, 'x'), y = gsap.getProperty(p.el, 'y');
+  gsap.timeline({onComplete: () => el.remove()})
+    .set(el, {x, y, z: 30, rotationX: -cam.tilt * .9, opacity: 0})
+    .to(el, {z: 70, opacity: 1, duration: .35, ease: 'power2.out'})
+    .to(el, {z: 95, opacity: 0, duration: .5, delay: .7});
+}
+// Alquiler del barco: una moneda vuela de la pieza a una ficha del Gremio
+function pay(p) {
+  float(p, '1 moneda al Gremio', 'coin');
+  const g = pieces.find(q => q.fi === GUILD);
+  if (!g) return;
+  const c = document.createElement('div');
+  c.className = 'coin-fly';
+  piecesEl.append(c);
+  gsap.timeline({onComplete: () => c.remove()})
+    .set(c, {x: gsap.getProperty(p.el, 'x'), y: gsap.getProperty(p.el, 'y'), z: 10})
+    .to(c, {x: gsap.getProperty(g.el, 'x'), y: gsap.getProperty(g.el, 'y'), duration: .7, ease: 'power1.inOut'})
+    .to(c, {z: 60, duration: .35, ease: 'power2.out'}, 0)
+    .to(c, {z: 8, duration: .35, ease: 'power2.in'}, .35)
+    .call(snd, ['flick', .4]);
+}
+function blocked(p) {
+  float(p, 'Sin puente: necesita barco', 'no');
+  const x = gsap.getProperty(p.el, 'x');
+  gsap.timeline().to(p.el, {x: x - 4, duration: .05}).to(p.el, {x: x + 4, duration: .06, repeat: 3, yoyo: true}).to(p.el, {x, duration: .05});
+}
+$('#rent').addEventListener('change', e => { audio(); rent = e.target.checked; });
+
+board.addEventListener('click', e => {
+  const g = e.target.closest('.isle');
+  if (!g || !selected) return;
+  audio();
+  const p = selected; selectPiece(p);
+  movePiece(p, +g.dataset.i);
+});
+
+const dice = [0, 1].map(i => {
+  const el = document.createElement('div');
+  el.className = 'die';
+  const PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+  el.innerHTML = PIPS.map((pp, f) => `<div class="df f${f}">${Array.from({length: 9}, (_, c) => `<b${pp.includes(c) ? ' class="on"' : ''}></b>`).join('')}</div>`).join('');
+  piecesEl.append(el);
+  gsap.set(el, {x: 140 + i * 34, y: 548, z: 11, rotationZ: i * 20});
+  return el;
+});
+function rollDice() {
+  const tl = gsap.timeline(), q = n => 90 * Math.floor(Math.random() * 4) + 360 * n;
+  dice.forEach((el, i) => {
+    const tx = 120 + i * 40 + rand(-12, 12), ty = 540 + rand(-14, 14);
+    tl.to(el, {x: tx, y: ty, duration: .75, ease: 'power2.out'}, i * .06)
+      .to(el, {rotationX: q(2), rotationY: q(2), rotationZ: q(1), duration: .75, ease: 'power3.out'}, i * .06)
+      .to(el, {z: 90, duration: .3, ease: 'power2.out'}, i * .06)
+      .to(el, {z: 11, duration: .45, ease: STY[style].land}, i * .06 + .3)
+      .call(snd, ['thump', .5], i * .06 + .72);
+  });
+  return tl;
+}
+function setBoard(on) {
+  body.dataset.board = on ? 'on' : 'off';
+  pile.forEach((c, i) => fly(c, pileSlot(i), {dur: .5, arc: 60, thump: false, swish: false}));
+  done.forEach((c, i) => fly(c, doneSlot(i), {dur: .5, arc: 40, thump: false, swish: false}));
+}
+$('#boardOn').addEventListener('change', e => { audio(); setBoard(e.target.checked); });
+$('#bMove').addEventListener('click', act(() => { if (!boardOn()) { $('#boardOn').checked = true; setBoard(true); } movePiece(); }));
+$('#bDice').addEventListener('click', act(() => rollDice()));
+
+/* =========================================================
+   Pantallas de interfaz (armar partida, facción, mesa, mano)
+   Nombres y textos de relleno.
+   ========================================================= */
 const UIS = [
   {id: 'plano', n: 'Plano, como hoy'}, {id: 'ios', n: 'iPhone / Mac'},
   {id: 'mesa', n: 'Juego de mesa'}, {id: 'vidrio', n: 'Vidrio oscuro'}
