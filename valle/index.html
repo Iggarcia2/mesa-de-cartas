@@ -3,36 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>El Valle de los Juncos · prototipo visual</title>
-<link rel="stylesheet" href="valle.css?v=1">
+<title>El Valle de los Juncos</title>
+<link rel="stylesheet" href="valle.css?v=3">
 </head>
 <body>
 <div class="paper">
   <header class="top">
     <div class="title">
       <h1>El Valle de los Juncos</h1>
-      <p>Cuatro familias del valle se disputan los claros. Prototipo visual: así se vería el juego.</p>
+      <p>Cuatro familias se disputan los claros del valle. Gana quien llega primero a 30 puntos.</p>
     </div>
     <div class="turn" id="turn"></div>
+    <div class="tools">
+      <button class="tool" id="bSpeed" title="Velocidad de la computadora"></button>
+      <button class="tool" id="bRules">Reglas</button>
+      <button class="tool" id="bNew">Nueva partida</button>
+    </div>
   </header>
 
   <aside class="col col-l" id="colL"></aside>
   <main class="mapwrap">
-    <div class="frame"><svg id="map" viewBox="0 0 1000 700" aria-label="Mapa del Valle de los Juncos"></svg></div>
+    <div class="frame">
+      <svg id="map" viewBox="0 0 1000 700" aria-label="Mapa del Valle de los Juncos"><g id="base"></g><g id="dyn"></g><g id="hl"></g></svg>
+      <div class="pop" id="pop" hidden></div>
+      <div class="dicepop" id="dice" hidden></div>
+    </div>
   </main>
   <aside class="col col-r" id="colR"></aside>
 
   <section class="hand" aria-label="Tu mano">
-    <div class="hand-head"><h2>Tu mano</h2><p>Jugás con el Gremio del Dique. Las cartas se usan para construir, mover y fabricar objetos.</p></div>
-    <div class="cards" id="hand"></div>
-    <div class="acts">
-      <button class="act primary">Construir</button>
-      <button class="act">Marchar</button>
-      <button class="act">Batallar</button>
-      <button class="act">Fabricar</button>
+    <div class="hand-head">
+      <h2 id="who"></h2>
+      <p id="hint"></p>
+      <ol class="log" id="log"></ol>
     </div>
+    <div class="cards" id="hand"></div>
+    <div class="acts" id="acts"></div>
   </section>
 </div>
-<script src="valle.js?v=1"></script>
+<div class="modal" id="modal" hidden><div class="sheet" id="sheet"></div></div>
+<script src="motor.js?v=3"></script>
+<script src="arte.js?v=3"></script>
+<script src="valle.js?v=3"></script>
 </body>
 </html>

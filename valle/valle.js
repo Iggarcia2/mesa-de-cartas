@@ -1,324 +1,403 @@
-/* El Valle de los Juncos · prototipo visual
-   Juego original: mapa, facciones, nombres y dibujos propios. */
-{
-const $ = s => document.querySelector(s);
-const INK = '#3b2a1a';
+/* El Valle de los Juncos · la mesa: dibuja la partida y maneja tus jugadas.
+   Las reglas están en motor.js y los dibujos en arte.js. */
+(function () {
+'use strict';
+const V = window.Valle, A = window.Arte, $ = q => document.querySelector(q);
+const KEY = 'valle-partida-v2', FACS = V.FACS, CL = V.CL;
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
-/* ---------- utilidades de dibujo a mano ---------- */
-function rng(seed) { let n = seed | 0; return () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-// contorno cerrado algo irregular, como dibujado a pulso
-function wobble(cx, cy, rx, ry, seed, n = 14, amp = .07) {
-  const r = rng(seed), pts = [];
-  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, k = 1 + (r() - .5) * 2 * amp; pts.push([cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k]); }
-  const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
-  let d = `M${mid(pts[n - 1], pts[0]).map(v => v.toFixed(1)).join(' ')}`;
-  pts.forEach((p, i) => { const m = mid(p, pts[(i + 1) % n]); d += `Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)}`; });
-  return d + 'Z';
-}
-// línea con una leve curva, para caminos
-function bend(a, b, k) { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y; return {x: mx - dy * k, y: my + dx * k}; }
+let s = null, ui = {mode: null}, timer = null, seen = 0, diceTimer = null;
+let speed = +(localStorage.getItem('valle-vel') || 1);
+const SPEEDS = [['Lenta', 1300], ['Normal', 700], ['Rápida', 220]];
 
-/* ---------- palos ---------- */
-const SUIT = {
-  hoja:   {n: 'Hoja',   c: '#6f9a3f', d: '#3f6421', ic: '<path d="M0-9C7-6 8 3 0 9C-8 3-7-6 0-9z"/><path class="vein" d="M0-7V8"/>'},
-  agua:   {n: 'Agua',   c: '#4f8fb8', d: '#275c7f', ic: '<path d="M0-9C4-3 7 1 7 4a7 7 0 0 1-14 0c0-3 3-7 7-13z"/><path class="vein" d="M-3 4a3 3 0 0 0 3 3"/>'},
-  piedra: {n: 'Piedra', c: '#b88a4a', d: '#7a5426', ic: '<path d="M-8 5l2-8 6-4 6 3 2 9-7 3z"/><path class="vein" d="M-2-5l1 5 5 2"/>'},
-  luz:    {n: 'Luciérnaga', c: '#e6b93a', d: '#9c7410', ic: '<circle r="4.5"/><path class="vein" d="M0-9v3M0 6v3M-9 0h3M6 0h3M-6-6l2 2M4 4l2 2M6-6l-2 2M-4 4l-2 2"/>'}
+$('#base').innerHTML = A.mapSVG() + A.trackSVG();
+
+/* ---------- guardar y seguir ---------- */
+function save() { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* sin espacio: se sigue igual */ } }
+function load() { try { const t = JSON.parse(localStorage.getItem(KEY)); if (t && t.cl && t.f) return t; } catch (e) { /* partida rota */ } return null; }
+
+/* ---------- textos de las facciones ---------- */
+const BLURB = {
+  dique: 'Castores en todo el valle. Sus casas suman castores, sus talleres dan troncos y con troncos construyen.',
+  galeria: 'Topos que cavan túneles. Entre dos túneles se pasa directo, y donde hay túnel pelean mejor.',
+  coro: 'Ranas cantoras. Cantan donde tienen ranas aunque no dominen, y nadan por el río sin pedir permiso.',
+  viajera: 'Una nutria sola con una mochila. Explora ruinas, cumple encargos, ayuda y pelea con sus objetos.'
 };
-
-/* ---------- facciones (propias) ---------- */
-const FAC = {
-  dique:  {n: 'Gremio del Dique', who: 'castores', c: '#c0702e', l: '#f1c592', d: '#6e3b12'},
-  galeria:{n: 'Las Galerías',     who: 'topos',    c: '#7a6aa6', l: '#d3cbe8', d: '#3e3263'},
-  coro:   {n: 'El Coro del Juncal', who: 'ranas',  c: '#4f9a54', l: '#c6e5b4', d: '#25562a'},
-  viajera:{n: 'La Viajera',       who: 'nutria',   c: '#3f8ea6', l: '#bfe1ea', d: '#1d5263'}
+const PHASES = {
+  dique: [['Mañana', 'Cada casa suma un castor y cada taller da un tronco.'], ['Tarde', 'Tres acciones: marchar (dos movimientos), construir con troncos, poner un dique o batallar. Una luciérnaga descartada da una acción más.'], ['Noche', 'Robás una carta, dos con tres casas.']],
+  galeria: [['Mañana', 'En cada túnel sale un topo.'], ['Tarde', 'Tres acciones: mover, cavar (una carta del palo del claro) o batallar. Donde hay túnel, un golpe más.'], ['Noche', 'Con tres o más claros dominados con túnel, sumás. Robás dos cartas.']],
+  coro: [['Mañana', 'En cada canto croa una rana.'], ['Tarde', 'Dos acciones: nadar o caminar, cantar (una carta del palo del claro, con una rana ahí) o batallar.'], ['Noche', 'Cada grupo de tres o más cantos unidos suma. Robás dos cartas.']],
+  viajera: [['Mañana', 'Recupera tres objetos, uno más por tetera.'], ['Tarde', 'Gasta objetos: botas para caminar, linterna para explorar, remo para pelear, cuerda para fabricar, cualquiera para ayudar o hacer encargos.'], ['Noche', 'Roba una carta, dos con dos teteras.']]
 };
-
-/* ---------- cabezas de los animales (dibujo propio) ---------- */
-const HEAD = {
-  // castor: cara redonda, orejitas, dientes grandes
-  dique: c => `<g class="head">
-    <circle cx="-9" cy="-11" r="4.5" fill="${c.d}"/><circle cx="9" cy="-11" r="4.5" fill="${c.d}"/>
-    <ellipse rx="14" ry="13" fill="${c.c}"/>
-    <ellipse cy="5" rx="8.5" ry="6.5" fill="${c.l}"/>
-    <ellipse cy="1.5" rx="3.2" ry="2.3" fill="${INK}" stroke="none"/>
-    <rect x="-3" y="6" width="6" height="5.5" rx="1" fill="#fffaf0"/><path d="M0 6v5.5" stroke-width=".8"/>
-    <circle cx="-5.5" cy="-3" r="1.8" fill="${INK}" stroke="none"/><circle cx="5.5" cy="-3" r="1.8" fill="${INK}" stroke="none"/></g>`,
-  // topo: hocico rosado alargado, ojitos chicos, garras
-  galeria: c => `<g class="head">
-    <ellipse rx="14" ry="12" fill="${c.c}"/>
-    <path d="M-6 3C-4 10 4 10 6 3" fill="${c.l}"/>
-    <ellipse cy="6.5" rx="4" ry="3" fill="#e79aa6"/>
-    <path d="M-4.5-4h3M1.5-4h3" stroke-width="1.6"/>
-    <path d="M-13 9l-3 3M-11 11l-2 3.5M13 9l3 3M11 11l2 3.5" stroke-width="1.3"/></g>`,
-  // rana: ojos grandes arriba, boca ancha
-  coro: c => `<g class="head">
-    <circle cx="-7" cy="-9" r="5.5" fill="${c.c}"/><circle cx="7" cy="-9" r="5.5" fill="${c.c}"/>
-    <ellipse cy="1" rx="15" ry="11" fill="${c.c}"/>
-    <circle cx="-7" cy="-9.5" r="3" fill="#fffaf0"/><circle cx="7" cy="-9.5" r="3" fill="#fffaf0"/>
-    <circle cx="-6.5" cy="-9" r="1.5" fill="${INK}" stroke="none"/><circle cx="7.5" cy="-9" r="1.5" fill="${INK}" stroke="none"/>
-    <path d="M-9 3Q0 9 9 3" fill="none"/><circle cx="-10" cy="1" r="2" fill="${c.l}" stroke="none"/><circle cx="10" cy="1" r="2" fill="${c.l}" stroke="none"/></g>`,
-  // nutria: cara alargada, hocico blanco, bigotes y pañuelo
-  viajera: c => `<g class="head">
-    <circle cx="-9" cy="-9" r="3" fill="${c.d}"/><circle cx="9" cy="-9" r="3" fill="${c.d}"/>
-    <ellipse rx="12.5" ry="13" fill="#9a6b43"/>
-    <ellipse cy="5" rx="8" ry="6" fill="#f1e3c8"/>
-    <ellipse cy="1.5" rx="2.8" ry="2" fill="${INK}" stroke="none"/>
-    <circle cx="-5" cy="-3" r="1.7" fill="${INK}" stroke="none"/><circle cx="5" cy="-3" r="1.7" fill="${INK}" stroke="none"/>
-    <path d="M-3 5h-8M-3 7l-7 2M3 5h8M3 7l7 2" stroke-width=".7"/>
-    <path d="M-10 11Q0 16 10 11l-1 4Q0 19-9 15z" fill="${c.c}"/></g>`
-};
-const head = (f, x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" class="ink">${HEAD[f](FAC[f])}</g>`;
 
 /* ---------- mapa ---------- */
-const CL = [
-  {n: 'Juncal',       x: 100, y: 120, s: 'agua',   k: 2},
-  {n: 'Molino Viejo', x: 330, y: 92,  s: 'piedra', k: 2, ruin: 1},
-  {n: 'Colmena',      x: 620, y: 112, s: 'hoja',   k: 2},
-  {n: 'Piedra Gris',  x: 880, y: 100, s: 'piedra', k: 1},
-  {n: 'Sauce',        x: 190, y: 330, s: 'hoja',   k: 2},
-  {n: 'Remanso',      x: 450, y: 318, s: 'agua',   k: 3},
-  {n: 'Cañaveral',    x: 700, y: 330, s: 'agua',   k: 2},
-  {n: 'Barranca',     x: 895, y: 345, s: 'piedra', k: 2, ruin: 1},
-  {n: 'Las Raíces',   x: 105, y: 560, s: 'piedra', k: 2, ruin: 1},
-  {n: 'Vado',         x: 380, y: 572, s: 'agua',   k: 2},
-  {n: 'Hondonada',    x: 650, y: 560, s: 'hoja',   k: 2, ruin: 1},
-  {n: 'Zarzal',       x: 890, y: 585, s: 'hoja',   k: 1}
-];
-// caminos de tierra y tramos de río (los tramos de río también son caminos para quien navega)
-const PATHS = [[0,1],[1,2],[2,3],[2,6],[3,7],[5,6],[6,7],[6,10],[7,11],[4,8],[8,9],[9,10],[10,11],[1,4]];
-const RIVER = [[0,4],[4,5],[5,9]];
-
-function mapSVG() {
-  const r = rng(21);
-  let s = `<defs>
-    <pattern id="paper" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12L12 0" stroke="#000" stroke-opacity=".025"/></pattern>
-    <radialGradient id="meadow" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#e9e2b0"/><stop offset=".7" stop-color="#d9d79a"/><stop offset="1" stop-color="#c6c487"/></radialGradient>
-  </defs>
-  <rect width="1000" height="700" rx="18" fill="url(#meadow)"/>
-  <rect width="1000" height="700" rx="18" fill="url(#paper)"/>`;
-
-  // manchas de pasto más oscuro
-  for (let i = 0; i < 26; i++) {
-    const x = r() * 1000, y = r() * 700;
-    s += `<path class="tint" d="${wobble(x, y, 40 + r() * 70, 25 + r() * 40, i + 300, 10, .2)}"/>`;
-  }
-
-  // río principal y afluente, con orillas de tinta
-  const riverD = 'M495 -10C520 90 470 150 470 230S455 300 450 318S410 430 395 500S360 640 340 710';
-  const tribD = 'M-10 70C40 90 80 100 100 120S150 230 190 330S330 330 450 318';
-  [tribD, riverD].forEach((d, i) => {
-    s += `<path d="${d}" class="riverbank" stroke-width="${i ? 54 : 40}"/><path d="${d}" class="river" stroke-width="${i ? 44 : 31}"/>` +
-      `<path d="${d}" class="ripple" stroke-width="${i ? 44 : 31}"/>`;
-  });
-  // laguna del Remanso
-  s += `<path class="riverbank" fill="currentColor" d="${wobble(450, 318, 96, 72, 5, 16, .09)}" stroke-width="10"/><path class="pond" d="${wobble(450, 318, 92, 68, 5, 16, .09)}"/>`;
-  for (let i = 0; i < 5; i++) s += `<path class="lily" d="M${380 + i * 33} ${262 + (i % 2) * 110}m-7 0a7 5 0 1 0 14 0a7 5 0 1 0-14 0"/>`;
-
-  // caminos de tierra: banda clara y huellas de tinta
-  PATHS.forEach(([a, b], i) => {
-    const A = CL[a], B = CL[b], m = bend(A, B, (i % 2 ? .08 : -.08));
-    const d = `M${A.x} ${A.y}Q${m.x.toFixed(0)} ${m.y.toFixed(0)} ${B.x} ${B.y}`;
-    s += `<path class="trail" d="${d}"/><path class="trail-dots" d="${d}"/>`;
-  });
-
-  // bosque: árboles agrupados lejos de claros, caminos y agua
-  const near = (x, y) => CL.some(c => Math.hypot(c.x - x, c.y - y) < 92) ||
-    Math.abs(x - (470 - (y - 230) * .25)) < 48 && y > 0 && y < 700 && Math.hypot(450 - x, 318 - y) > 0;
-  const trees = [];
-  for (let i = 0; i < 900 && trees.length < 170; i++) {
-    const x = 20 + r() * 960, y = 20 + r() * 660;
-    if (near(x, y) || trees.some(t => Math.hypot(t.x - x, t.y - y) < 21)) continue;
-    if (PATHS.some(([a, b]) => distSeg(x, y, CL[a], CL[b]) < 24)) continue;
-    if (RIVER.some(([a, b]) => distSeg(x, y, CL[a], CL[b]) < 36)) continue;
-    trees.push({x, y, r: 11 + r() * 8, k: r()});
-  }
-  trees.sort((a, b) => a.y - b.y).forEach((t, i) => {
-    const pine = t.k > .72;
-    s += `<ellipse class="tshadow" cx="${(t.x + 5).toFixed(1)}" cy="${(t.y + t.r * .8).toFixed(1)}" rx="${(t.r * .9).toFixed(1)}" ry="${(t.r * .35).toFixed(1)}"/>`;
-    s += pine
-      ? `<path class="pine" d="M${t.x.toFixed(1)} ${(t.y - t.r * 1.3).toFixed(1)}l${(t.r * .8).toFixed(1)} ${(t.r * 1.9).toFixed(1)}h${(-t.r * 1.6).toFixed(1)}z"/>`
-      : `<path class="crown c${i % 3}" d="${wobble(t.x, t.y, t.r, t.r * .92, i + 900, 9, .12)}"/><path class="crown-hi" d="${wobble(t.x - t.r * .3, t.y - t.r * .3, t.r * .42, t.r * .34, i + 1900, 7, .1)}"/>`;
-  });
-  // pastitos y flores
-  for (let i = 0; i < 70; i++) {
-    const x = r() * 1000, y = r() * 700; if (near(x, y)) continue;
-    s += r() > .5 ? `<path class="tuft" d="M${x.toFixed(0)} ${y.toFixed(0)}l-3-7M${x.toFixed(0)} ${y.toFixed(0)}l1-8M${x.toFixed(0)} ${y.toFixed(0)}l4-6"/>`
-      : `<circle class="flower f${i % 3}" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="2.6"/>`;
-  }
-
-  // claros
-  CL.forEach((c, i) => {
-    const su = SUIT[c.s];
-    s += `<g class="clear" data-i="${i}">
-      <path class="cl-shadow" d="${wobble(c.x + 4, c.y + 6, 64, 54, i + 40)}"/>
-      <path class="cl-ground" d="${wobble(c.x, c.y, 64, 54, i + 40)}"/>
-      <path class="cl-ring" d="${wobble(c.x, c.y, 56, 46, i + 80, 12, .05)}" style="stroke:${su.c}"/>
-      <g class="badge" transform="translate(${c.x - 50} ${c.y - 36})"><circle r="13" fill="${su.c}"/><g class="sicon" transform="scale(.95)">${su.ic}</g></g>`;
-    for (let k = 0; k < c.k; k++) {
-      const sx = c.x - (c.k * 24 - 4) / 2 + k * 24;
-      const ruin = c.ruin && k === c.k - 1;
-      s += ruin ? ruinSVG(sx + 10, c.y - 22) : `<rect class="slot" x="${sx}" y="${c.y - 32}" width="20" height="20" rx="4"/>`;
-    }
-    const w = c.n.length * 8.2 + 26;
-    s += `<g class="ribbon" transform="translate(${c.x} ${c.y + 50})"><path d="M${-w / 2 - 9} 3l9-11h${w}l9 11-9 11h${-w}z"/><text y="7">${c.n}</text></g></g>`;
-  });
-
-  // marco con la pista de puntos 0 a 30
-  s += `<rect class="rim" x="3" y="3" width="994" height="694" rx="16"/>`;
-  s += `<g class="key" transform="translate(744 14)"><rect width="242" height="30" rx="8"/>
-    <path class="trail" d="M16 15h28"/><path class="trail-dots" d="M16 15h28"/><text x="54" y="20">camino</text>
-    <path class="riverbank" d="M136 15h28" stroke-width="12"/><path class="river" d="M136 15h28" stroke-width="9"/><text x="174" y="20">río</text></g>`;
-  return s;
-}
-function distSeg(x, y, A, B) {
-  const dx = B.x - A.x, dy = B.y - A.y, t = Math.max(0, Math.min(1, ((x - A.x) * dx + (y - A.y) * dy) / (dx * dx + dy * dy)));
-  return Math.hypot(x - (A.x + t * dx), y - (A.y + t * dy));
-}
-const ruinSVG = (x, y) => `<g class="ruin" transform="translate(${x} ${y})"><path d="M-12 9h24l-3-9-4 1-2-8-6 1-2 6-5-1z"/><path class="ruin-l" d="M-6 9v-9M3 9v-6M-12 3h7M5 2h6"/></g>`;
-
-/* ---------- piezas ---------- */
-const meeple = (f, x, y, s = 1) => {
-  const c = FAC[f];
-  return `<g class="pc" transform="translate(${x} ${y}) scale(${s})">
-    <ellipse class="pshadow" cx="3" cy="15" rx="11" ry="3.5"/>
-    <path d="M-9 15c0-8 2-13 9-13s9 5 9 13z" fill="${c.c}"/>
-    <g transform="translate(0 -6) scale(.55)">${HEAD[f](c)}</g></g>`;
-};
-const BLD = {
-  casa: '<path d="M-6 4V-1l6-6 6 6v5z" fill="#fffaf0"/><rect x="-2" y="0" width="4" height="4" fill="#3b2a1a" stroke="none"/>',
-  taller: '<path d="M-6 5l7-7M0-6l6 6-3 3-6-6z" fill="#fffaf0"/>',
-  dique: '<rect x="-7" y="-5" width="14" height="4" rx="2" fill="#fffaf0"/><rect x="-7" y="1" width="14" height="4" rx="2" fill="#fffaf0"/>',
-  tunel: '<ellipse rx="6.5" ry="4.5" fill="#2a2036"/><path d="M-7 1q7-9 14 0" fill="none" stroke="#fffaf0" stroke-width="1.4"/>',
-  canto: '<path d="M-2 4V-6l7-2v9" fill="none" stroke="#fffaf0" stroke-width="1.6"/><circle cx="-4" cy="4" r="2.6" fill="#fffaf0"/><circle cx="3" cy="2" r="2.6" fill="#fffaf0"/>'
-};
-const tile = (f, kind, x, y, round) => `<g class="tile" transform="translate(${x} ${y})">
-  <${round ? 'circle r="12"' : 'rect x="-12" y="-12" width="24" height="24" rx="4"'} class="tile-edge" fill="${FAC[f].d}" transform="translate(1.5 2.5)"/>
-  <${round ? 'circle r="12"' : 'rect x="-12" y="-12" width="24" height="24" rx="4"'} fill="${FAC[f].c}"/><g class="ticon">${BLD[kind]}</g></g>`;
-const ottersPawn = (x, y) => `<g class="pc pawn" transform="translate(${x} ${y})">
-  <ellipse class="pshadow" cx="4" cy="20" rx="13" ry="4"/>
-  <path d="M-11 20c0-11 3-18 11-18s11 7 11 18z" fill="${FAC.viajera.c}"/><path d="M8 4l10-14" stroke-width="2"/><circle cx="18" cy="-11" r="3" fill="#e6b93a"/>
-  <g transform="translate(0 -8) scale(.7)">${HEAD.viajera(FAC.viajera)}</g></g>`;
-
 function piecesSVG() {
-  const at = i => CL[i];
-  let s = '';
-  // Gremio del Dique: Juncal es su casa
-  s += tile('dique', 'casa', at(0).x - 12 + 0, at(0).y - 22) + tile('dique', 'taller', at(0).x + 12, at(0).y - 22);
-  [-22, -6, 10, 26].forEach((dx, k) => s += meeple('dique', at(0).x + dx, at(0).y + 8 + (k % 2) * 4, .95));
-  s += meeple('dique', at(4).x - 8, at(4).y + 8) + meeple('dique', at(4).x + 10, at(4).y + 10) + tile('dique', 'casa', at(4).x - 12, at(4).y - 22);
-  s += meeple('dique', at(1).x + 18, at(1).y + 8);
-  // diques sobre el afluente
-  s += tile('dique', 'dique', 150, 228, true);
-  // Las Galerías: Zarzal y Barranca
-  s += tile('galeria', 'tunel', at(11).x + 30, at(11).y - 8, true);
-  [-18, -2, 14].forEach((dx, k) => s += meeple('galeria', at(11).x + dx - 10, at(11).y + 10 + (k % 2) * 4));
-  s += tile('galeria', 'tunel', at(7).x + 32, at(7).y - 6, true) + meeple('galeria', at(7).x - 10, at(7).y + 10);
-  s += meeple('galeria', at(10).x + 20, at(10).y + 10);
-  // El Coro del Juncal: Remanso y Cañaveral
-  s += tile('coro', 'canto', at(5).x + 34, at(5).y - 4, true) + tile('coro', 'canto', at(6).x + 30, at(6).y - 4, true);
-  [-18, 0].forEach(dx => s += meeple('coro', at(5).x + dx - 6, at(5).y + 12));
-  s += meeple('coro', at(6).x - 12, at(6).y + 10) + meeple('coro', at(9).x - 10, at(9).y + 10);
-  s += tile('coro', 'canto', at(9).x + 28, at(9).y - 4, true);
-  // La Viajera en la Colmena
-  s += ottersPawn(at(2).x + 4, at(2).y + 2);
-  // combate en el Vado: dados de ejemplo
-  s += `<g class="dice" transform="translate(${at(9).x - 62} ${at(9).y - 4})"><rect class="die" x="-9" y="-9" width="18" height="18" rx="4" transform="rotate(-12)"/><circle r="2"/><g transform="translate(16 6) rotate(9)"><rect class="die" x="-9" y="-9" width="18" height="18" rx="4"/><circle cx="-4" cy="-4" r="2"/><circle cx="4" cy="4" r="2"/></g></g>`;
-  return s;
-}
-
-// pista de puntos: hojitas en el borde inferior
-function trackSVG() {
-  let s = '<g class="track">';
-  const pos = k => [42 + k * 30.5, 672];
-  for (let k = 0; k <= 30; k++) {
-    const [x, y] = pos(k);
-    s += `<g transform="translate(${x} ${y})" class="${k % 5 ? '' : 'five'}"><path class="leaf" d="${wobble(0, 0, 13, 11, k + 500, 8, .06)}"/><text y="4">${k}</text></g>`;
-  }
-  [['dique', 12], ['galeria', 9], ['coro', 7], ['viajera', 5]].forEach(([f, k], j) => {
-    const [x, y] = pos(k);
-    s += `<circle class="score" cx="${x + (j % 2 ? 9 : -9)}" cy="${y - 14 - (j > 1) * 7}" r="6" fill="${FAC[f].c}"/>`;
+  let o = '';
+  s.cl.forEach((c, i) => {
+    const C = CL[i], r = V.ruler(s, i);
+    if (r) o += `<path class="rule" d="${A.wobble(C.x, C.y, 67, 57, i + 40)}" style="stroke:${A.FAC[r].c}"/>`;
+    o += A.ribbonSVG(i);
+    c.b.forEach((b, k) => { const [x, y] = A.slotPos(i, k); o += `<g transform="translate(${x} ${y}) scale(.84)">${A.tile(b.f, b.k, 0, 0, b.k !== 'casa' && b.k !== 'taller')}</g>`; });
+    if (c.ruin) { const [x, y] = A.slotPos(i, C.k - 1); o += A.ruinSVG(x, y); }
+    const who = ['dique', 'galeria', 'coro'].filter(f => c.w[f] > 0);
+    const vi = s.f.viajera.at === i;
+    const n = who.length + (vi ? 1 : 0);
+    who.forEach((f, k) => {
+      const x = C.x + (k - (n - 1) / 2) * 30, y = C.y + 12;
+      o += A.meeple(f, x, y, .92);
+      if (c.w[f] > 1) o += `<g class="cnt" transform="translate(${x + 11} ${y + 11})"><circle r="8.5" style="fill:${A.FAC[f].d}"/><text y="4">${c.w[f]}</text></g>`;
+    });
+    if (vi) { const x = C.x + (n - 1 - (n - 1) / 2) * 30; o += `<g transform="translate(${x} ${C.y + 6}) scale(.82)">${A.ottersPawn(0, 0)}</g>`; }
   });
-  return s + '</g>';
+  s.dams.forEach((d, k) => { if (d) o += A.tile('dique', 'dique', V.DAMPOS[k][0], V.DAMPOS[k][1], true); });
+  FACS.forEach((f, j) => {
+    const [x, y] = A.trackPos(Math.min(s.f[f].score, 30));
+    o += `<circle class="score" cx="${x + (j % 2 ? 9 : -9)}" cy="${y - 14 - (j > 1) * 7}" r="6.5" fill="${A.FAC[f].c}"><title>${V.NAME[f]}: ${s.f[f].score}</title></circle>`;
+  });
+  return o;
+}
+function hlSVG() {
+  let o = '';
+  (ui.spots || []).forEach(i => { const C = CL[i]; o += `<path class="hlr ${ui.from === i ? 'sel' : ''}" d="${A.wobble(C.x, C.y, 72, 62, i + 40)}"/>`; });
+  (ui.segs || []).forEach(k => { const [x, y] = V.DAMPOS[k]; o += `<g class="hls" data-seg="${k}" transform="translate(${x} ${y})"><circle r="17"/><text y="5">+</text></g>`; });
+  if (ui.from != null && !(ui.spots || []).includes(ui.from)) { const C = CL[ui.from]; o += `<path class="hlr sel" d="${A.wobble(C.x, C.y, 72, 62, ui.from + 40)}"/>`; }
+  if (ui.flash != null) { const C = CL[ui.flash]; o += `<path class="flash" d="${A.wobble(C.x, C.y, 70, 60, ui.flash + 40)}"/>`; }
+  return o;
 }
 
-$('#map').innerHTML = mapSVG() + piecesSVG() + trackSVG();
-
-/* ---------- tableros de facción ---------- */
-const portrait = f => `<svg class="portrait" viewBox="-24 -24 48 48"><circle r="22" fill="${FAC[f].l}" stroke="${INK}" stroke-width="2"/>${head(f, 0, 2, 1.1)}</svg>`;
-const icon = (f, kind, round) => `<svg class="mini" viewBox="-16 -16 32 32">${tile(f, kind, 0, 0, round)}</svg>`;
-const mini = f => `<svg class="mini" viewBox="-14 -14 28 32">${meeple(f, 0, -2, .9)}</svg>`;
-
+/* ---------- tableros ---------- */
 function trackRow(f, kind, pts, done, round) {
-  return `<div class="trk">${pts.map((p, i) => `<span class="${i < done ? 'used' : ''}">${i < done ? '' : icon(f, kind, round)}<b>+${p}</b></span>`).join('')}</div>`;
+  return `<div class="trk">${pts.map((p, k) => `<span class="${k < done ? 'used' : ''}" title="${k < done ? 'ya en el mapa' : 'próximo: +' + p}">${k < done ? '' : A.icon(f, kind, round)}<b>+${p}</b></span>`).join('')}</div>`;
 }
-const BOARDS = {
-  dique: () => `
-    <p class="lead">Castores constructores. Levantan casas y talleres, y cierran el río con diques.</p>
-    <h4>Casas <small>suman al construir</small></h4>${trackRow('dique', 'casa', [0, 1, 2, 2, 3, 4], 2)}
-    <h4>Talleres <small>fabrican objetos</small></h4>${trackRow('dique', 'taller', [0, 1, 1, 2, 3, 3], 1)}
-    <h4>Diques <small>cortan el paso por el río</small></h4>${trackRow('dique', 'dique', [1, 1, 1, 2], 1, true)}
-    <div class="phases"><p><b>Mañana</b> Cada casa recluta un castor.</p><p><b>Tarde</b> Tres acciones: marchar, construir, poner un dique, batallar o fabricar.</p><p><b>Noche</b> Robás una carta, y otra más con tres casas.</p></div>
-    <div class="reserve">${mini('dique')}<b>13</b><span>castores en reserva</span></div>`,
-  galeria: () => `
-    <p class="lead">Topos que viven bajo tierra. Entre dos túneles se pasa como si fueran vecinos.</p>
-    <h4>Túneles <small>suman al cavar</small></h4>${trackRow('galeria', 'tunel', [1, 1, 2, 2, 3, 3, 4], 2, true)}
-    <div class="note">Desde un túnel, el topo embosca: en esa batalla hace un golpe más.</div>
-    <div class="phases"><p><b>Mañana</b> En cada túnel sale un topo.</p><p><b>Tarde</b> Tres acciones: moverse, cavar, emboscar o fabricar.</p><p><b>Noche</b> Si dominás tres claros con túnel, sumás uno.</p></div>
-    <div class="reserve">${mini('galeria')}<b>10</b><span>topos en reserva</span></div>`,
-  coro: () => `
-    <p class="lead">Ranas cantoras. Llenan los claros de cantos y se mueven por el agua sin pedir permiso.</p>
-    <h4>Cantos <small>suman al cantar</small></h4>${trackRow('coro', 'canto', [0, 1, 1, 2, 2, 3, 3, 4], 3, true)}
-    <div class="note">Tres cantos unidos forman un coro: cada coro da un punto a la noche. Quien rompe un canto descarta una carta.</div>
-    <div class="phases"><p><b>Mañana</b> Croar: una rana nueva en un claro con canto.</p><p><b>Tarde</b> Dos acciones: nadar, cantar, batallar o fabricar.</p><p><b>Noche</b> Cada coro suma un punto.</p></div>
-    <div class="reserve">${mini('coro')}<b>11</b><span>ranas en reserva</span></div>`,
-  viajera: () => `
-    <p class="lead">Una nutria sola, con una mochila. Explora ruinas, hace encargos y comercia con todos.</p>
-    <h4>Mochila</h4><div class="bag">${['bota', 'bota', 'linterna', 'remo', 'cuerda', 'tetera'].map((it, i) => `<span class="item ${i === 1 ? 'spent' : ''}">${ITEM[it]}<small>${it}</small></span>`).join('')}</div>
-    <h4>Encargos</h4><div class="quests"><span style="--q:${SUIT.hoja.c}">Llevar miel <small>bota + cuerda</small></span><span style="--q:${SUIT.agua.c}">Buscar el anzuelo <small>remo + linterna</small></span></div>
-    <div class="phases"><p><b>Mañana</b> Recupera tres objetos.</p><p><b>Tarde</b> Gasta objetos: viajar, explorar, encargos, ayudar o pelear.</p><p><b>Noche</b> Roba una carta.</p></div>`
-};
-const ITEM = {
-  bota: '<svg viewBox="-12 -12 24 24"><path d="M-5-9h6v9l6 2v4h-12z" fill="#9a6b43"/></svg>',
-  linterna: '<svg viewBox="-12 -12 24 24"><path d="M-5-4h10v11h-10z" fill="#e6b93a"/><path d="M-3-4v-3h6v3M0-7v-3" fill="none"/></svg>',
-  remo: '<svg viewBox="-12 -12 24 24"><path d="M-8 9L5-4" stroke-width="2"/><path d="M3-2l3-8 4 2-4 7z" fill="#c09a5c"/></svg>',
-  cuerda: '<svg viewBox="-12 -12 24 24"><circle r="7" fill="none" stroke-width="2.4" stroke="#b88a4a"/><circle r="3.5" fill="none" stroke-width="2" stroke="#b88a4a"/></svg>',
-  tetera: '<svg viewBox="-12 -12 24 24"><path d="M-7-2h12v6a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4z" fill="#4f8fb8"/><path d="M5 0q5 0 4 5M-3-2v-3h4v3" fill="none"/></svg>'
-};
-function boardHTML(f, active) {
-  const c = FAC[f];
-  return `<article class="fboard ${active ? 'active' : ''}" style="--fc:${c.c};--fl:${c.l};--fd:${c.d}">
-    <header>${portrait(f)}<div><h3>${c.n}</h3><span class="who">los ${c.who}</span></div><span class="pts">${{dique: 12, galeria: 9, coro: 7, viajera: 5}[f]}<small>puntos</small></span></header>
-    ${BOARDS[f]()}</article>`;
+function boardHTML(f) {
+  const c = A.FAC[f], F = s.f[f], me = s.human === f, act = V.cur(s) === f && !s.winner;
+  let body = '';
+  if (f === 'dique') {
+    body += `<h4>Casas <small>cuesta ${costTxt('casa')}</small></h4>${trackRow(f, 'casa', V.TRACK.casa.pts, F.built.casa)}
+      <h4>Talleres <small>cuesta ${costTxt('taller')}</small></h4>${trackRow(f, 'taller', V.TRACK.taller.pts, F.built.taller)}
+      <h4>Diques <small>cuesta ${costTxt('dique')}</small></h4>${trackRow(f, 'dique', V.TRACK.dique.pts.slice(0, V.MAXB.dique), F.built.dique, true)}`;
+  } else if (f === 'galeria') body += `<h4>Túneles <small>una carta del palo del claro</small></h4>${trackRow(f, 'tunel', V.TRACK.tunel.pts, F.built.tunel, true)}`;
+  else if (f === 'coro') body += `<h4>Cantos <small>una carta del palo del claro</small></h4>${trackRow(f, 'canto', V.TRACK.canto.pts, F.built.canto, true)}`;
+  else {
+    body += `<h4>Mochila <small>en ${CL[F.at].n}</small></h4><div class="bag">${F.items.map(it => `<span class="item ${it.ex ? 'spent' : ''}" title="${it.ex ? 'cansado' : 'listo'}">${A.ITEM[it.k]}<small>${V.INAME[it.k]}</small></span>`).join('')}</div>
+      <h4>Encargos <small>en un claro del palo</small></h4><div class="quests">${s.quests.map(q => { const Q = V.QUESTS[q]; const ok = me && act && s.phase === 'tarde' && V.questOk(s, q); return `<button class="qst ${ok ? 'ok' : ''}" data-q="${q}" ${ok ? '' : 'disabled'} style="--q:${A.SUIT[Q.s].c}">${esc(Q.n)} <small>${Q.it.map(k => V.INAME[k]).join(' + ')}</small></button>`; }).join('')}</div>`;
+  }
+  const per = F.per.length ? `<div class="pers">${F.per.map(p => `<span title="${esc(V.PER[p])}">${A.ITEM[p] ? '' : ''}<svg viewBox="-24 -20 48 40">${A.ART[p]}</svg>${esc(V.PER[p])}</span>`).join('')}</div>` : '';
+  const stat = [];
+  if (f !== 'viajera') stat.push(`${A.mini(f)}<b>${F.sup}</b> ${V.WARRIOR[f][1]} en reserva`);
+  if (f === 'dique') stat.push(`<b>${F.tr}</b> ${F.tr === 1 ? 'tronco' : 'troncos'}`);
+  if (f === 'coro') stat.push(`<b>${V.coros(s)}</b> por coros esta noche`);
+  stat.push(`<b>${F.hand.length}</b> ${F.hand.length === 1 ? 'carta' : 'cartas'}`);
+  const ph = PHASES[f].map(([a, b]) => `<p class="${act && phaseKey(a) === s.phase ? 'now' : ''}"><b>${a}</b> ${b}</p>`).join('');
+  return `<article class="fboard ${act ? 'active' : ''}" style="--fc:${c.c};--fl:${c.l};--fd:${c.d}">
+    <header>${A.portrait(f)}<div><h3>${V.NAME[f]}</h3><span class="who">los ${c.who}${me ? ' · <em>vos</em>' : ''}</span></div><span class="pts">${F.score}<small>puntos</small></span></header>
+    <p class="lead">${BLURB[f]}</p>${body}${per}
+    <div class="reserve">${stat.map(x => `<span>${x}</span>`).join('')}</div>
+    <details class="phases" ${me ? 'open' : ''}><summary>Cómo juega</summary>${ph}</details></article>`;
 }
-$('#colL').innerHTML = boardHTML('dique', true) + boardHTML('galeria');
-$('#colR').innerHTML = boardHTML('coro') + boardHTML('viajera');
+const phaseKey = a => ({'Mañana': 'manana', 'Tarde': 'tarde', 'Noche': 'noche'})[a];
+function costTxt(k) { const c = V.buildCost(s, 'dique', k); return c == null ? 'completo' : c === 0 ? 'gratis' : plural(c, 'tronco', 'troncos'); }
 
 /* ---------- cartas ---------- */
-const ART = {
-  canasta: '<path d="M-16-2h32l-4 16h-24z" fill="#c09a5c"/><path d="M-12-2q12-16 24 0" fill="none" stroke-width="2"/><path d="M-10 4h20M-8 9h16" stroke-width="1"/>',
-  luna: '<circle r="14" fill="#f3e2a7"/><circle cx="6" cy="-4" r="12" fill="var(--sc)" stroke="none"/>',
-  bote: '<path d="M-17 4h34l-6 8h-22z" fill="#9a6b43"/><path d="M0 4V-15l11 15z" fill="#fffaf0"/>',
-  martillo: '<path d="M-10 13L6-3" stroke-width="3"/><path d="M2-10l10 4-4 9-9-4z" fill="#8d8a80"/>',
-  hongo: '<path d="M-15 0a15 11 0 0 1 30 0z" fill="#c0503a"/><rect x="-5" y="0" width="10" height="12" rx="3" fill="#f4ead3"/><circle cx="-6" cy="-5" r="2" fill="#fffaf0" stroke="none"/><circle cx="5" cy="-7" r="2.5" fill="#fffaf0" stroke="none"/>',
-  farol: '<path d="M-7-6h14v16h-14z" fill="#f2d36b"/><path d="M-4-6v-4h8v4M0-10v-4" fill="none"/><path d="M-9 10h18" stroke-width="2"/>'
-};
-const HAND = [
-  {n: 'Canasta de mimbre', s: 'hoja', a: 'canasta', t: 'Fabricar: dos hojas', p: 2, item: 1},
-  {n: 'Noche de luciérnagas', s: 'luz', a: 'farol', t: 'Vale como cualquier palo.'},
-  {n: 'Bote de corteza', s: 'agua', a: 'bote', t: 'Fabricar: agua y piedra', p: 2, item: 1},
-  {n: 'Martillo del molino', s: 'piedra', a: 'martillo', t: 'Fabricar: una piedra', p: 1, item: 1},
-  {n: 'Hongos del Sauce', s: 'hoja', a: 'hongo', t: 'Robás una carta extra esta noche.'}
-];
-$('#hand').innerHTML = HAND.map((c, i) => {
-  const su = SUIT[c.s], o = i - (HAND.length - 1) / 2;
-  return `<button class="card" style="--sc:${su.c};--sd:${su.d};--o:${o};--o2:${(o * o).toFixed(2)}">
+function cardHTML(id, idx, cls) {
+  const c = V.card(id), su = A.SUIT[c.s], n = s.f[s.human].hand.length, o = idx - (n - 1) / 2;
+  const cost = c.cost ? `<span class="ccost">${c.cost.map(x => x === 'any' ? '<i class="any">?</i>' : `<i style="background:${A.SUIT[x].c}"></i>`).join('')}</span>` : '';
+  return `<button class="card ${cls}" data-idx="${idx}" style="--sc:${su.c};--sd:${su.d};--o:${o};--o2:${(o * o).toFixed(2)}" title="${esc(c.n + ': ' + V.cardText(c))}">
     <span class="cbar"><svg viewBox="-12 -12 24 24" class="csuit">${su.ic}</svg>${su.n}</span>
-    <span class="cname">${c.n}</span>
-    <svg class="cart" viewBox="-24 -20 48 40">${ART[c.a]}</svg>
-    <span class="ctext">${c.t}</span>
-    ${c.p ? `<span class="cpts">+${c.p}</span>` : ''}</button>`;
-}).join('');
-
-$('#turn').innerHTML = `<span class="phase">Ronda 4</span><span class="ph on">Mañana</span><span class="ph cur">Tarde</span><span class="ph">Noche</span><span class="phase">2 de 3 acciones</span>`;
+    <span class="cname">${esc(c.n)}</span>
+    <svg class="cart" viewBox="-24 -20 48 40">${A.cardArt(c)}</svg>
+    <span class="ctext">${esc(V.cardText(c))}</span>${cost}
+    ${c.pts ? `<span class="cpts">+${c.pts}</span>` : ''}</button>`;
 }
+function renderHand() {
+  const h = s.human;
+  if (!h) { $('#hand').innerHTML = '<p class="watch">Estás mirando: las cuatro facciones las juega la computadora.</p>'; return; }
+  const can = new Set(ui.cards || []);
+  $('#hand').innerHTML = s.f[h].hand.length ? s.f[h].hand.map((id, idx) => cardHTML(id, idx, ui.cards ? (can.has(idx) ? 'can' : 'off') : '')).join('') : '<p class="watch">No tenés cartas.</p>';
+}
+
+/* ---------- acciones de la persona ---------- */
+const myTurn = () => s && s.human && !s.winner && V.cur(s) === s.human && s.phase === 'tarde' && !s.pending;
+function actList() {
+  const h = s.human, list = [];
+  if (!myTurn()) return list;
+  const left = h === 'viajera' ? 1 : s.act;
+  const B = (id, label, ok, extra = '') => list.push({id, label, ok: !!ok, extra});
+  if (h === 'dique') {
+    B('move', s.march ? 'Segundo movimiento' : 'Marchar', left > 0 || s.march ? V.moveOrigins(s, h).length : 0);
+    B('casa', `Casa (${costTxt('casa')})`, left > 0 && canBuild('casa'));
+    B('taller', `Taller (${costTxt('taller')})`, left > 0 && canBuild('taller'));
+    B('dam', `Dique (${costTxt('dique')})`, left > 0 && canBuild('dique'));
+  } else if (h === 'galeria' || h === 'coro') {
+    B('move', h === 'coro' ? 'Nadar o caminar' : 'Mover', left > 0 && V.moveOrigins(s, h).length);
+    B(h === 'galeria' ? 'tunel' : 'canto', h === 'galeria' ? 'Cavar túnel' : 'Cantar', left > 0 && canBuild(h === 'galeria' ? 'tunel' : 'canto'));
+  } else {
+    const F = s.f.viajera;
+    B('walk', 'Caminar (botas)', V.freeItem(s, 'bota') >= 0);
+    B('explore', 'Explorar (linterna)', V.canExplore(s));
+    B('quest', 'Encargo', s.quests.some(q => V.questOk(s, q)));
+    B('help', 'Ayudar', V.helpTargets(s).length && V.helpCards(s).length && F.items.some(it => !it.ex));
+  }
+  B('battle', h === 'viajera' ? 'Pelear (remo)' : 'Batallar', (h === 'viajera' || left > 0) && V.battleSpots(s, h).length);
+  B('craft', 'Fabricar', V.craftable(s, h).length);
+  if (h === 'dique') B('extra', 'Acción extra', s.f.dique.hand.some(id => V.card(id).s === 'luz'));
+  B('end', 'Terminar tarde', true, (h !== 'viajera' && s.act < 1 && !s.march) || (h === 'viajera' && !s.f.viajera.items.some(it => !it.ex)) ? 'primary' : 'end');
+  return list;
+}
+function canBuild(k) {
+  const h = s.human, cost = V.buildCost(s, h, k); if (cost == null) return false;
+  if (h === 'dique') return s.f.dique.tr >= cost && V.buildSpots(s, h, k).length > 0;
+  return V.buildSpots(s, h, k).some(i => V.payCards(s, h, CL[i].s).length);
+}
+function renderActs() {
+  const el = $('#acts');
+  if (ui.mode === 'discard') { el.innerHTML = ''; return; }
+  if (ui.mode && ui.mode !== 'idle') { el.innerHTML = `<button class="act" data-a="cancel">${ui.mode === 'move-from' && s.march ? 'Terminar la marcha' : 'Cancelar'}</button>`; return; }
+  const list = actList();
+  el.innerHTML = list.map(b => `<button class="act ${b.extra}" data-a="${b.id}" ${b.ok ? '' : 'disabled'}>${b.label}</button>`).join('');
+}
+
+function setMode(mode, extra = {}) { ui = Object.assign({mode, flash: ui.flash}, extra); render(); }
+function clearMode() { ui = {mode: null, flash: ui.flash}; render(); }
+function changed() {
+  const nl = s.log.slice(seen); seen = s.log.length;
+  nl.forEach(e => { if (e.dice) showDice(e); if (e.i != null) flash(e.i); });
+  save(); render();
+}
+function flash(i) { ui.flash = i; clearTimeout(flash.t); flash.t = setTimeout(() => { ui.flash = null; if (s) $('#hl').innerHTML = hlSVG(); }, 900); }
+
+$('#acts').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b || b.disabled) return;
+  const a = b.dataset.a, h = s.human;
+  if (a === 'cancel') { if (s.march && ui.mode === 'move-from') s.march = 0; clearMode(); return; }
+  if (!myTurn()) return;
+  if (a === 'move') setMode('move-from', {spots: V.moveOrigins(s, h)});
+  else if (a === 'casa' || a === 'taller' || a === 'tunel' || a === 'canto') setMode('build', {kind: a, spots: V.buildSpots(s, h, a).filter(i => h === 'dique' || V.payCards(s, h, CL[i].s).length)});
+  else if (a === 'dam') setMode('dam', {segs: V.buildSpots(s, h, 'dique')});
+  else if (a === 'battle') setMode('battle', {spots: V.battleSpots(s, h)});
+  else if (a === 'craft') setMode('craft', {cards: V.craftable(s, h)});
+  else if (a === 'extra') setMode('extra', {cards: s.f.dique.hand.map((x, k) => k).filter(k => V.card(s.f.dique.hand[k]).s === 'luz')});
+  else if (a === 'walk') setMode('walk', {spots: V.pathAdj(s.f.viajera.at)});
+  else if (a === 'explore') { V.explore(s); changed(); }
+  else if (a === 'quest') chooseQuest();
+  else if (a === 'help') chooseHelp();
+  else if (a === 'end') endTarde();
+});
+
+$('#map').addEventListener('click', e => {
+  const seg = e.target.closest('[data-seg]');
+  if (seg && ui.mode === 'dam') { V.build(s, s.human, +seg.dataset.seg, 'dique'); clearMode(); changed(); return; }
+  const g = e.target.closest('.clear'); if (!g) return;
+  const i = +g.dataset.i;
+  if (!(ui.spots || []).includes(i)) return;
+  onClear(i);
+});
+function onClear(i) {
+  const h = s.human;
+  if (ui.mode === 'move-from') setMode('move-to', {from: i, spots: V.moveDests(s, h, i)});
+  else if (ui.mode === 'move-to') {
+    const from = ui.from, max = s.cl[from].w[h];
+    const go = n => { V.move(s, h, from, i, n); hidePop(); if (h === 'dique' && s.march) setMode('move-from', {spots: V.moveOrigins(s, h)}); else clearMode(); changed(); };
+    if (max === 1) go(1);
+    else ask(`¿Cuántos ${V.WARRIOR[h][1]} van de ${CL[from].n} a ${CL[i].n}?`, Array.from({length: max}, (x, k) => [String(k + 1), () => go(k + 1)]).reverse(), true);
+  } else if (ui.mode === 'build') {
+    if (h === 'dique') { V.build(s, h, i, ui.kind); clearMode(); changed(); }
+    else setMode('pay', {kind: ui.kind, at: i, from: i, cards: V.payCards(s, h, CL[i].s)});
+  } else if (ui.mode === 'battle') {
+    const t = V.battleTargets(s, h, i);
+    if (t.length === 1) fight(i, t[0]);
+    else ask(`¿A quién atacás en ${CL[i].n}?`, t.map(f => [V.NAME[f], () => fight(i, f)]), true);
+  } else if (ui.mode === 'walk') { V.travel(s, i); clearMode(); changed(); }
+}
+function fight(i, def) {
+  hidePop();
+  const r = V.battle(s, s.human, i, def, {ambush: V.defAmbush(s, def, i, s.human)});
+  clearMode(); if (r) changed();
+}
+$('#hand').addEventListener('click', e => {
+  const b = e.target.closest('.card'); if (!b || !b.classList.contains('can')) return;
+  const idx = +b.dataset.idx, h = s.human;
+  if (ui.mode === 'pay') { V.build(s, h, ui.at, ui.kind, idx); clearMode(); changed(); }
+  else if (ui.mode === 'craft') { V.craft(s, h, idx); clearMode(); changed(); }
+  else if (ui.mode === 'extra') { V.extra(s, idx); clearMode(); changed(); }
+  else if (ui.mode === 'helpcard') { V.help(s, ui.target, idx); clearMode(); changed(); }
+  else if (ui.mode === 'discard') {
+    V.discardIdx(s, h, idx); ui.need--;
+    if (ui.need > 0) { ui.cards = s.f[h].hand.map((x, k) => k); render(); save(); }
+    else { clearMode(); V.endTurn(s); changed(); tick(); }
+  }
+});
+$('#colR').addEventListener('click', e => {
+  const q = e.target.closest('.qst.ok'); if (!q || !myTurn()) return;
+  V.quest(s, +q.dataset.q); clearMode(); changed();
+});
+function chooseQuest() {
+  const ok = s.quests.filter(q => V.questOk(s, q));
+  if (ok.length === 1) { V.quest(s, ok[0]); changed(); return; }
+  ask('¿Qué encargo cumplís?', ok.map(q => [V.QUESTS[q].n, () => { hidePop(); V.quest(s, q); changed(); }]), true);
+}
+function chooseHelp() {
+  const t = V.helpTargets(s);
+  const pick = f => { hidePop(); setMode('helpcard', {target: f, cards: V.helpCards(s)}); };
+  if (t.length === 1) pick(t[0]); else ask('¿A quién ayudás?', t.map(f => [V.NAME[f], () => pick(f)]), true);
+}
+function endTarde() {
+  clearMode();
+  const d = V.noche(s);
+  if (s.winner) { changed(); return; }
+  if (d > 0) { changed(); setMode('discard', {need: d, cards: s.f[s.human].hand.map((x, k) => k)}); return; }
+  V.endTurn(s); changed(); tick();
+}
+
+/* ---------- ventanitas ---------- */
+function ask(text, buttons, cancel) {
+  const p = $('#pop');
+  p.innerHTML = `<p>${esc(text)}</p><div class="pbtn">${buttons.map((b, k) => `<button class="act ${k === 0 ? 'primary' : ''}" data-k="${k}">${esc(b[0])}</button>`).join('')}${cancel ? '<button class="act" data-k="x">Cancelar</button>' : ''}</div>`;
+  p.hidden = false;
+  p.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.k === 'x') { hidePop(); clearMode(); return; } buttons[+b.dataset.k][1](); };
+}
+function hidePop() { $('#pop').hidden = true; $('#pop').onclick = null; }
+const pips = n => `<span class="die">${'<i></i>'.repeat(n)}${n ? '' : '<em>0</em>'}</span>`;
+function showDice(e) {
+  const d = $('#dice'), C = CL[e.i];
+  d.innerHTML = `${pips(e.dice[0])}${pips(e.dice[1])}<small>${esc(e.m.replace(/^Dados: \d y \d\. /, ''))}</small>`;
+  d.style.left = (C.x / 10) + '%'; d.style.top = (C.y / 7) + '%';
+  d.hidden = false; clearTimeout(diceTimer);
+  diceTimer = setTimeout(() => { d.hidden = true; }, 2600);
+}
+function askAmbush() {
+  const p = s.pending, cards = V.ambushCards(s, s.human, p.i);
+  ask(`${V.NAME[p.att]} te ataca en ${CL[p.i].n}. ¿Jugás una trampa? Hace dos golpes antes de los dados.`, [
+    [`Usar ${V.card(s.f[s.human].hand[cards[0]]).n}`, () => { hidePop(); V.resolvePending(s, cards[0]); changed(); timer = setTimeout(tick, 1400); }],
+    ['No usarla', () => { hidePop(); V.resolvePending(s, null); changed(); timer = setTimeout(tick, 1400); }]
+  ]);
+}
+
+/* ---------- barra de turno y crónica ---------- */
+function renderTurn() {
+  const f = V.cur(s), ph = ['manana', 'tarde', 'noche'], names = ['Mañana', 'Tarde', 'Noche'];
+  const k = ph.indexOf(s.phase);
+  let acts = '';
+  if (s.phase === 'tarde' && f !== 'viajera') acts = `<span class="phase">${s.march ? 'queda un movimiento' : plural(Math.max(0, s.act), 'acción', 'acciones')}</span>`;
+  $('#turn').innerHTML = s.winner ? `<span class="ph cur">Ganó ${V.NAME[s.winner]}</span>` :
+    `<span class="phase">Ronda ${s.round}</span><span class="fchip" style="--fc:${A.FAC[f].c}">${V.NAME[f]}${f === s.human ? ' (vos)' : ''}</span>` +
+    names.map((n, j) => `<span class="ph ${j < k ? 'on' : j === k ? 'cur' : ''}">${n}</span>`).join('') + acts;
+}
+function hintText() {
+  const h = s.human;
+  if (s.winner) return `${V.NAME[s.winner]} llegó a ${V.WIN} puntos.`;
+  if (s.pending) return 'Te atacan: decidí si usás tu trampa.';
+  if (!h) return 'Mirá cómo juegan. Podés cambiar la velocidad arriba.';
+  if (V.cur(s) !== h) return `Juega ${V.NAME[V.cur(s)]}. Tu turno viene después.`;
+  const m = ui.mode;
+  if (m === 'move-from') return s.march ? 'Podés hacer un segundo movimiento: elegí desde dónde, o terminá la marcha.' : 'Elegí el claro desde donde salen.';
+  if (m === 'move-to') return `Elegí a dónde van desde ${CL[ui.from].n}. Hace falta dominar el origen o el destino.`;
+  if (m === 'build') return `Elegí un claro marcado para ${V.WORD[ui.kind]}.`;
+  if (m === 'pay') return `Pagá con una carta de ${V.SNAME[CL[ui.at].s]} o una luciérnaga.`;
+  if (m === 'dam') return 'Elegí el tramo de río donde va el dique.';
+  if (m === 'battle') return 'Elegí el claro donde atacás.';
+  if (m === 'craft') return 'Elegí la carta que fabricás.';
+  if (m === 'extra') return 'Elegí la luciérnaga que descartás.';
+  if (m === 'walk') return 'Elegí a qué claro vecino camina la Viajera.';
+  if (m === 'helpcard') return `Elegí la carta que le das a ${V.NAME[ui.target]}: de ${V.SNAME[CL[s.f.viajera.at].s]} o luciérnaga.`;
+  if (m === 'discard') return `Tenés más de cinco cartas: descartá ${plural(ui.need, 'carta', 'cartas')}.`;
+  if (s.phase === 'tarde') {
+    if (h === 'viajera') return 'Gastá tus objetos en lo que quieras, y terminá la tarde cuando quieras.';
+    return s.act > 0 ? `Te ${s.act === 1 ? 'queda una acción' : `quedan ${s.act} acciones`}. Fabricar no gasta acciones.` : 'No te quedan acciones. Podés fabricar o terminar la tarde.';
+  }
+  return '';
+}
+function renderLog() {
+  const items = s.log.slice(-5);
+  $('#log').innerHTML = items.map(e => `<li style="--fc:${e.f ? A.FAC[e.f].c : '#8a6a44'}">${esc(e.m)}</li>`).join('');
+}
+
+function render() {
+  if (!s) return;
+  $('#dyn').innerHTML = piecesSVG();
+  $('#hl').innerHTML = hlSVG();
+  $('#colL').innerHTML = boardHTML('dique') + boardHTML('galeria');
+  $('#colR').innerHTML = boardHTML('coro') + boardHTML('viajera');
+  renderTurn();
+  $('#who').textContent = !s.human ? 'Mirando la partida' : s.winner ? (s.winner === s.human ? '¡Ganaste!' : 'Terminó la partida') : V.cur(s) === s.human ? 'Tu turno' : `Juega ${V.NAME[V.cur(s)]}`;
+  $('#hint').textContent = hintText();
+  renderLog(); renderHand(); renderActs();
+  $('#bSpeed').textContent = 'Computadora: ' + SPEEDS[speed][0].toLowerCase();
+}
+
+/* ---------- el reloj de la partida ---------- */
+function tick() {
+  clearTimeout(timer);
+  if (!s) return;
+  if (s.winner) { render(); showEnd(); return; }
+  if (s.pending) { render(); askAmbush(); return; }
+  const f = V.cur(s);
+  if (f === s.human) {
+    if (s.phase === 'manana') { V.manana(s); changed(); }
+    if (s.phase === 'noche') { V.endTurn(s); changed(); timer = setTimeout(tick, 300); return; }
+    render(); return;
+  }
+  const before = s.log.length, r = V.botStep(s);
+  const battle = s.log.slice(before).some(e => e.dice);
+  changed();
+  const base = SPEEDS[speed][1];
+  timer = setTimeout(tick, r === 'manana' ? base * .7 : r === 'fin' ? base * .4 : battle ? base + 1500 : base);
+}
+
+/* ---------- pantallas ---------- */
+function modal(html, onclick) { $('#sheet').innerHTML = html; $('#modal').hidden = false; $('#sheet').onclick = onclick; }
+function closeModal() { $('#modal').hidden = true; $('#sheet').onclick = null; }
+function showStart() {
+  const saved = load();
+  modal(`<h2>El Valle de los Juncos</h2><p>Elegí la facción que jugás. Las otras tres las juega la computadora.</p>
+    <div class="pick">${FACS.map(f => `<button class="pickf" data-f="${f}" style="--fc:${A.FAC[f].c};--fl:${A.FAC[f].l}">${A.portrait(f)}<b>${V.NAME[f]}</b><small>${BLURB[f]}</small></button>`).join('')}</div>
+    <div class="pbtn">${saved && !saved.winner ? `<button class="act primary" data-x="seguir">Seguir la partida guardada (ronda ${saved.round})</button>` : ''}<button class="act" data-x="mirar">Solo mirar</button><button class="act" data-x="reglas">Reglas</button></div>`,
+  e => {
+    const p = e.target.closest('.pickf'); if (p) { start(p.dataset.f); return; }
+    const x = e.target.closest('[data-x]'); if (!x) return;
+    if (x.dataset.x === 'mirar') start(null);
+    else if (x.dataset.x === 'seguir') { s = saved; seen = s.log.length; ui = {mode: null}; closeModal(); render(); tick(); }
+    else showRules(true);
+  });
+}
+function start(human) {
+  clearTimeout(timer); hidePop();
+  s = V.nuevo({human, seed: (Math.random() * 2 ** 31) | 0});
+  seen = 0; ui = {mode: null}; closeModal(); changed(); timer = setTimeout(tick, 600);
+}
+function showRules(back) {
+  modal(`<h2>Cómo se juega</h2>
+  <ul class="rules">
+    <li><b>Objetivo.</b> Gana quien llega primero a ${V.WIN} puntos.</li>
+    <li><b>Turnos.</b> Juegan en orden: Gremio del Dique, Las Galerías, El Coro del Juncal y La Viajera. Cada turno tiene Mañana (llegan piezas), Tarde (acciones) y Noche (puntos y robar cartas; a lo sumo cinco en la mano).</li>
+    <li><b>Dominar un claro.</b> Lo domina quien tiene más guerreros y construcciones ahí. Si hay empate, no lo domina nadie. La Viajera nunca domina.</li>
+    <li><b>Moverse.</b> Por un camino, saliendo o llegando a un claro que dominás. Las ranas nadan por el río sin dominar (salvo donde hay dique) y los topos pasan de túnel a túnel.</li>
+    <li><b>Construir.</b> Cada claro tiene lugares. El Gremio paga con troncos donde domina; los topos cavan donde dominan y las ranas cantan donde tienen ranas, pagando una carta del palo del claro. Cada construcción suma lo que marca su casillero.</li>
+    <li><b>Batallar.</b> Se tiran dos dados de 0 a 3: el atacante hace el mayor y el defensor el menor, sin pasar de sus guerreros. Quien no tiene guerreros recibe un golpe más. Los golpes sacan guerreros y después construcciones; cada construcción rota da un punto.</li>
+    <li><b>Trampas.</b> Quien defiende puede jugar una trampa del palo del claro (o de luciérnaga): dos golpes antes de los dados. El atacante la anula con una trampa propia.</li>
+    <li><b>Fabricar.</b> No gasta acciones. Cada taller, túnel o canto da el palo de su claro una vez por turno; la Viajera usa sus cuerdas. Los objetos dan puntos y las mejoras quedan para siempre.</li>
+    <li><b>Cartas.</b> Hay cuatro palos: hoja, agua, piedra y luciérnaga. La luciérnaga vale como cualquier palo para pagar.</li>
+    <li><b>La Viajera.</b> Explora ruinas (un punto y un objeto), cumple encargos en claros de su palo (suman más cada vez), ayuda dando una carta del palo de su claro (un punto) y pelea con su remo.</li>
+  </ul><div class="pbtn"><button class="act primary" data-x="ok">${back ? 'Volver' : 'Entendido'}</button></div>`,
+  e => { if (e.target.closest('[data-x]')) { if (back) showStart(); else closeModal(); } });
+}
+function showEnd() {
+  if (showEnd.shown === s) return; showEnd.shown = s;
+  const rank = FACS.slice().sort((a, b) => s.f[b].score - s.f[a].score);
+  modal(`<h2>${s.winner === s.human ? '¡Ganaste!' : `Ganó ${V.NAME[s.winner]}`}</h2><p>La partida terminó en la ronda ${s.round}.</p>
+    <ol class="rank">${rank.map(f => `<li style="--fc:${A.FAC[f].c}">${A.portrait(f)}<b>${V.NAME[f]}</b><span>${s.f[f].score} puntos</span></li>`).join('')}</ol>
+    <div class="pbtn"><button class="act primary" data-x="nueva">Jugar otra</button><button class="act" data-x="ver">Ver el valle</button></div>`,
+  e => { const x = e.target.closest('[data-x]'); if (!x) return; if (x.dataset.x === 'nueva') showStart(); else closeModal(); });
+}
+$('#bNew').onclick = () => { clearTimeout(timer); showStart(); };
+$('#bRules').onclick = () => showRules(false);
+$('#bSpeed').onclick = () => { speed = (speed + 1) % SPEEDS.length; localStorage.setItem('valle-vel', speed); if (s) render(); };
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && s) { closeModal(); if (!s.winner && !s.pending) tick(); } });
+
+// al abrir: si hay una partida guardada a medias, sigue sola; si no, se elige facción
+const saved = load();
+if (saved && !saved.winner) { s = saved; seen = s.log.length; render(); tick(); }
+else { s = V.nuevo({human: 'dique', seed: 7}); render(); showStart(); }
+window.__valle = () => s;
+})();
