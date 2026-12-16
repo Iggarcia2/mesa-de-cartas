@@ -431,7 +431,7 @@ body[data-amb="pergamino"] .board .caustic{opacity:.08;mix-blend-mode:multiply}
 .board .boat .wake{fill:rgba(255,255,255,.35)}
 .board .slot-b{fill:var(--b-slot);stroke:var(--b-ink);stroke-width:1;stroke-opacity:.5;filter:drop-shadow(0 1px 0 rgba(0,0,0,.35))}
 .board .key .bridge{stroke-width:5}
-body[data-tool="add"][data-vista="tablero"] .board .slot-b:hover{fill:#fff;stroke-opacity:1}
+body[data-tool="add"].boardview .board .slot-b:hover{fill:#fff;stroke-opacity:1}
 
 /* sombras de las piezas y tipos de pieza */
 .pc .sh{position:absolute;inset:-2px;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(2px);transform:translate3d(2px,3px,.3px)}
@@ -448,14 +448,14 @@ body[data-tool="add"][data-vista="tablero"] .board .slot-b:hover{fill:#fff;strok
 .pc.pawn .sh{inset:-1px}
 
 /* vista Tablero */
-body:not([data-vista="tablero"]) .only-tablero{display:none}
-body[data-vista="tablero"] .only-cards{display:none}
-body[data-vista="tablero"] #cards,body[data-vista="tablero"] #shadows,body[data-vista="tablero"] .zone,body[data-vista="tablero"] .hint,body[data-vista="tablero"] .die{display:none}
-body[data-vista="tablero"] .stage{touch-action:none;cursor:grab}
-body[data-vista="tablero"] .stage.panning{cursor:grabbing}
-body[data-vista="tablero"][data-tool="add"] .board .isle{cursor:copy}
-body[data-vista="tablero"][data-tool="del"] .pc{cursor:not-allowed}
-body[data-vista="tablero"][data-tool="del"] .pc:hover i.top{box-shadow:0 0 0 2px #fff,0 0 0 4px #c0392b}
+body:not(.boardview) .only-tablero{display:none}
+body.boardview .only-cards{display:none}
+body.boardview #cards,body.boardview #shadows,body.boardview .zone,body.boardview .hint,body.boardview .die{display:none}
+body.boardview .stage{touch-action:none;cursor:grab}
+body.boardview .stage.panning{cursor:grabbing}
+body.boardview[data-tool="add"] .board .isle{cursor:copy}
+body.boardview[data-tool="del"] .pc{cursor:not-allowed}
+body.boardview[data-tool="del"] .pc:hover i.top{box-shadow:0 0 0 2px #fff,0 0 0 4px #c0392b}
 .seg.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .facpick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
 .facpick button{display:flex;align-items:center;gap:6px;font-size:12px;text-align:left}
@@ -503,9 +503,9 @@ body[data-vista="tablero"][data-tool="del"] .pc:hover i.top{box-shadow:0 0 0 2px
 .board .reg:hover .hex{stroke:#fff}
 
 /* Vista Tablero: solo el tablero, lo más grande posible */
-body[data-vista="tablero"] .room,body[data-vista="tablero"] .felt,body[data-vista="tablero"] .light{display:none}
-body[data-vista="tablero"] .stage{background:color-mix(in srgb,var(--b-frame) 55%,#000)}
-body[data-vista="tablero"] .board{box-shadow:0 0 0 5px var(--b-frame),0 8px 20px rgba(0,0,0,.5)}
+body.boardview .room,body.boardview .felt,body.boardview .light{display:none}
+body.boardview .stage{background:color-mix(in srgb,var(--b-frame) 55%,#000)}
+body.boardview .board{box-shadow:0 0 0 5px var(--b-frame),0 8px 20px rgba(0,0,0,.5)}
 
 /* Tablero de facción, carteles de zona y efectos de cartas */
 .fboard{position:absolute;left:24px;top:492px;width:206px;height:118px;transform:translateZ(1px);border-radius:12px;padding:10px 12px;box-sizing:border-box;
@@ -520,7 +520,7 @@ body[data-vista="tablero"] .board{box-shadow:0 0 0 5px var(--b-frame),0 8px 20px
 .zl-deck{left:120px;top:388px}
 .zl-done{left:880px;top:388px}
 body[data-board="on"] .zl-done{top:503px}
-body[data-vista="tablero"] .fboard,body[data-vista="tablero"] .zlabel{display:none}
+body.boardview .fboard,body.boardview .zlabel{display:none}
 .card.warn .inner{box-shadow:0 0 0 3px #c0392b,0 0 18px 4px rgba(192,57,43,.7);border-radius:12px}
 .card.made .inner{box-shadow:0 0 0 2px #e0a92a;border-radius:12px}
 .card.ambush .inner{box-shadow:0 0 0 3px #fff,0 0 26px 8px rgba(255,80,40,.85);border-radius:12px}
@@ -562,3 +562,116 @@ body.playing .playbtn{opacity:.35}
 body.playing .playbtn:hover,body.playing .playbtn:focus-visible{opacity:1}
 body.playing .ptab{opacity:.25}
 body.playing .ptab:hover{opacity:1}
+
+/* =========================================================
+   Vista Partida: tablero arriba, mano en el medio, información para jugar abajo
+   ========================================================= */
+.hud{display:none}
+body[data-vista="partida"] .app{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"board" "hand" "info";
+  gap:8px;padding:8px 8px 10px;height:100vh;height:100dvh;background:color-mix(in srgb,var(--b-frame) 28%,#0b0d10)}
+body[data-vista="partida"] .stage{grid-area:board;height:auto;min-height:0;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+body[data-vista="partida"] .hud{display:grid}
+body.overlay[data-vista="partida"] .stage{height:auto}
+
+.hud{--hp:color-mix(in srgb,var(--b-frame) 22%,#14171c);color:#eef0f2;font-size:14px;line-height:1.35}
+.hud h3{margin:0 0 8px;display:flex;align-items:center;gap:8px;font:700 15px/1.2 Outfit,Inter,sans-serif;letter-spacing:.01em}
+.hud small{color:#9aa3ae;font-size:12px}
+.ficon{width:18px;height:18px;flex:none;fill:var(--k);filter:drop-shadow(0 1px 0 rgba(0,0,0,.5))}
+.hbtn{min-height:40px;padding:6px 16px;border-radius:10px;border:1px solid #39404a;background:linear-gradient(180deg,#2a3038,#20252c);color:#eef0f2;font-weight:600;cursor:pointer;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 2px 0 #0b0d10;transition:transform .1s}
+.hbtn:hover{border-color:#4b5360}
+.hbtn:active{transform:translateY(1px);box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
+.hbtn.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 92%,#fff),var(--accent));border-color:transparent;color:#111}
+
+/* ---- tu mano ---- */
+.hud-hand{grid-area:hand;grid-template-columns:150px minmax(0,1fr) auto;align-items:center;gap:12px;padding:4px 12px;border-radius:14px;background:var(--hp)}
+.hh-head{display:flex;flex-direction:column;gap:2px}
+.hh-head b{font:700 16px/1.2 Outfit,Inter,sans-serif}
+.hh-head span{color:#cfd5dd;font-weight:600}
+.hh-cards{--cw:84px;--ch:116px;--cr:9px;display:flex;justify-content:center;gap:8px;padding:16px 4px 6px;overflow-x:auto;overflow-y:visible;min-height:138px}
+.hc{flex:none;padding:0;border:0;background:none;cursor:pointer;font:inherit;--face:var(--card-face)}
+.hc .face{box-shadow:0 2px 0 rgba(0,0,0,.35),0 6px 14px rgba(0,0,0,.35)}
+.hc.sel{transform:translateY(-12px)}
+.hc.sel .face{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--accent),0 10px 22px rgba(0,0,0,.45)}
+.hc:focus-visible{outline:none}
+.hc:focus-visible .face{box-shadow:0 0 0 3px #fff}
+.hh-empty{margin:0;color:#9aa3ae}
+.hh-btns{display:flex;flex-direction:column;gap:6px}
+
+/* ---- información para jugar ---- */
+.hud-info{grid-area:info;grid-template-columns:minmax(190px,.9fr) minmax(280px,1.45fr) minmax(250px,1.3fr) minmax(200px,1fr);gap:8px}
+.ib{padding:10px 12px;border-radius:14px;background:var(--hp);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);min-width:0}
+
+.phases{display:flex;gap:4px;margin:0 0 6px;padding:0;list-style:none}
+.phases li{flex:1;padding:4px 0;border-radius:8px;background:#1d2229;color:#8d96a2;text-align:center;font-size:12px;font-weight:600}
+.phases li.past{color:#c3c9d1}
+.phases li.on{background:var(--accent);color:#111}
+.ph-txt{margin:0 0 8px;color:#cfd5dd;font-size:13px}
+.acts{display:flex;align-items:center;gap:5px;margin-bottom:8px}
+.acts i{width:12px;height:12px;border-radius:50%;border:2px solid #5a626d}
+.acts i.on{background:var(--accent);border-color:var(--accent)}
+.acts span{margin-left:4px;color:#9aa3ae;font-size:12px}
+.ib-turn .hbtn{width:100%}
+
+.ib-me{border-top:3px solid var(--k)}
+.pts{margin-left:auto;font:800 20px/1 Outfit,Inter,sans-serif;color:#fff}
+.pts small{font-weight:500}
+.brows{display:grid;gap:4px;margin-bottom:8px}
+.brow{display:grid;grid-template-columns:62px repeat(6,minmax(0,1fr));gap:4px;align-items:center}
+.bn{font-size:12px;color:#cfd5dd}
+.bs{height:24px;padding:0;border-radius:6px;border:1px dashed #4b5360;background:#1a1e24;color:#cfd5dd;font-size:11px;font-weight:700;cursor:default}
+.bs.next{border-style:solid;border-color:var(--k);cursor:pointer}
+.bs.next:hover{background:color-mix(in srgb,var(--k) 35%,#1a1e24)}
+.bs.used{border:0;background:linear-gradient(180deg,color-mix(in srgb,var(--k) 85%,#fff),var(--k));box-shadow:inset 0 -2px 0 rgba(0,0,0,.3);cursor:pointer}
+.mestats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.mestats div{padding:4px 6px;border-radius:8px;background:#1a1e24;text-align:center}
+.mestats b{display:block;font:800 18px/1.1 Outfit,Inter,sans-serif}
+.mestats small{display:block;line-height:1.15}
+.made-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.made-row>small{margin-right:4px}
+.none{color:#7d8692;font-size:12px}
+
+.it{padding:2px 9px;border-radius:999px;background:#232931;border:1px solid #39404a;font-size:12px;white-space:nowrap}
+.it b{color:var(--accent)}
+.it.made{background:color-mix(in srgb,var(--k,#888) 30%,#232931);border-color:color-mix(in srgb,var(--k,#888) 60%,#39404a)}
+.it.gone{opacity:.4;text-decoration:line-through}
+
+.opp{display:grid;grid-template-columns:18px minmax(0,1fr) 30px 34px 34px;grid-template-areas:"ic n p h w" ". its its its its";align-items:center;gap:2px 8px;
+  padding:5px 0;border-top:1px solid #262b33}
+.opp:first-of-type{border-top:0}
+.opp .ficon{grid-area:ic}
+.opp .on{grid-area:n;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.opp .pts{grid-area:p;font-size:17px;text-align:right}
+.opp .hand{grid-area:h}
+.opp .war{grid-area:w}
+.opp .its{grid-area:its;display:flex;flex-wrap:wrap;gap:4px}
+.hand,.war{display:inline-flex;align-items:center;gap:4px;font-weight:600;font-size:13px}
+.hand::before{content:"";width:9px;height:12px;border-radius:2px;background:var(--back,#8b1e2b);border:1px solid rgba(255,255,255,.5)}
+.war::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--k,#aaa);box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+.legend{display:flex;gap:12px;margin:4px 0 0;color:#9aa3ae}
+.legend .hand,.legend .war{font-weight:500;font-size:12px}
+.legend .war{--k:#9aa3ae}
+
+.piles{display:flex;gap:10px;margin-bottom:8px}
+.pile{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center}
+.pile i{grid-row:span 2;width:28px;height:40px;border-radius:4px}
+.mini-back{background:var(--back,#8b1e2b);border:3px solid var(--back-edge,#f2efe6);box-shadow:0 2px 0 rgba(0,0,0,.4)}
+.mini-face{background:var(--card-face,#f3f1e6);box-shadow:0 2px 0 rgba(0,0,0,.4),inset 0 6px 0 var(--accent)}
+.pile b{font:800 20px/1 Outfit,Inter,sans-serif}
+.lbl{display:block;margin-bottom:4px}
+.items{display:flex;flex-wrap:wrap;gap:4px}
+
+@media (max-width:1180px){
+  .hud-info{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-vista="partida"] .app{grid-template-rows:minmax(340px,1fr) auto auto;height:auto;min-height:100dvh}
+}
+@media (max-width:900px){
+  body[data-vista="partida"] .app{grid-template-rows:56vh auto auto;padding:6px}
+  .hud-info{grid-template-columns:minmax(0,1fr)}
+  .hud-hand{grid-template-columns:minmax(0,1fr);gap:4px}
+  .hh-head{flex-direction:row;align-items:baseline;gap:8px}
+  .hh-head small{display:none}
+  .hh-cards{justify-content:flex-start}
+  .hh-btns{flex-direction:row}
+  .hh-btns .hbtn{flex:1}
+}

@@ -11,6 +11,7 @@ const stage = $('#stage'), fit = $('#fit'), table = $('#table');
 const cardsEl = $('#cards'), shadowsEl = $('#shadows'), piecesEl = $('#pieces');
 const rand = (a, b) => a + Math.random() * (b - a);
 const wait = s => new Promise(r => gsap.delayedCall(s, r));
+const isBV = () => body.classList.contains('boardview'); // vista Tablero o Partida: el tablero solo, grande
 
 /* ---------- Ambientaciones ---------- */
 const AMBS = [
@@ -91,7 +92,7 @@ function applyCam() {
   body.style.setProperty('--tilt', cam.tilt.toFixed(1));
   $('#tilt').value = Math.round(cam.tilt);
   $('#tiltOut').textContent = Math.round(cam.tilt) + '°';
-  if (body.dataset.vista === 'tablero') fitStage();
+  if (isBV()) fitStage();
   // las cartas en mano se "paran" hacia la cámara a medida que se inclina la mesa
   hand.forEach((c, i) => { if (!gsap.isTweening(c.el)) setCard(c, c.home = handSlot(i, hand.length)); });
   opp.forEach((c, i) => { if (!gsap.isTweening(c.el)) setCard(c, c.home = oppSlot(i, opp.length)); });
@@ -107,7 +108,7 @@ function goCam(tilt) {
 // En la vista Tablero la escena se acerca al tablero (540 × 340, centro en 500, 310) y se puede arrastrar
 const view = {zoom: 1, x: 0, y: 0};
 function fitStage() {
-  if (body.dataset.vista === 'tablero') {
+  if (isBV()) {
     const s = Math.min(stage.clientWidth / 556, stage.clientHeight / (356 + cam.tilt * 1.6)) * view.zoom;
     fit.style.transform = `translate3d(${view.x}px,${view.y + 10 * s}px,0) scale3d(${s},${s},${s})`;
     stage.style.perspective = (1100 * s / view.zoom) + 'px';
@@ -812,7 +813,7 @@ function float(p, text, cls, at) {
   const el = document.createElement('div');
   el.className = 'float ' + cls;
   el.textContent = text;
-  (body.dataset.vista === 'tablero' ? piecesEl : cardsEl).append(el);
+  (isBV() ? piecesEl : cardsEl).append(el);
   const x = at ? at.x : gsap.getProperty(p.el, 'x'), y = at ? at.y : gsap.getProperty(p.el, 'y');
   gsap.timeline({onComplete: () => el.remove()})
     .set(el, {x, y, z: 30, rotationX: -cam.tilt * .9, opacity: 0})
@@ -843,7 +844,7 @@ $('#rent').addEventListener('change', e => { audio(); rent = e.target.checked; }
 
 /* ---------- Vista del tablero: agregar, mover y quitar fichas ---------- */
 const edit = {fi: 0, kind: 'war', tool: 'add'};
-const inBoardView = () => body.dataset.vista === 'tablero';
+const inBoardView = isBV;
 function pieceTap(p) {
   if (inBoardView() && edit.tool === 'del') return removePiece(p);
   if (inBoardView() && edit.tool === 'add') return float(p, 'Elegí Mover para llevarla a otra isla', 'info');
@@ -1040,14 +1041,22 @@ $('#uis').addEventListener('click', e => {
 });
 $('#vistas').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  body.dataset.vista = b.dataset.vista;
+  const v = b.dataset.vista;
+  body.dataset.vista = v;
+  body.classList.toggle('boardview', v === 'tablero' || v === 'partida');
   $('#vistas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-  if (b.dataset.vista === 'tablero') {
+  setOverlay();
+  hudLoop(v === 'partida');
+  if (v === 'tablero' || v === 'partida') {
     stopDemo();
     if (!boardOn()) { $('#boardOn').checked = true; setBoard(true); }
     Object.assign(view, {zoom: 1, x: 0, y: 0});
-    goCam(22);
-    fitStage(); countPieces();
+    if (v === 'partida') {
+      $('#tools button[data-tool="move"]').click();   // en la partida, tocar una pieza la mueve
+      if (!hand.length) gsap.delayedCall(.3, startGame);
+    }
+    goCam(v === 'partida' ? 16 : 22);
+    requestAnimationFrame(fitStage); countPieces();
     return;
   }
   if (b.dataset.vista === 'pantallas') {
@@ -1111,7 +1120,7 @@ try { pinned = localStorage.getItem('mesaPanelFijo') === '1'; } catch (e) {}
 let hideTimer = 0;
 const overlayOn = () => body.classList.contains('overlay');
 function setOverlay() {
-  const on = body.classList.contains('playing') || (wideMouse.matches && !pinned);
+  const on = body.classList.contains('playing') || body.dataset.vista === 'partida' || (wideMouse.matches && !pinned);
   body.classList.toggle('overlay', on);
   if (!on) body.classList.remove('panel-open');
   bPin.classList.toggle('on', pinned);
@@ -1145,14 +1154,15 @@ bPin.addEventListener('click', () => {
 });
 (wideMouse.addEventListener ? wideMouse.addEventListener('change', setOverlay) : wideMouse.addListener(setOverlay));
 
-// Modo "En juego": pantalla completa, sin controles, solo la mesa con el tablero y la mano, como se vería jugando
+// Modo "En juego": pantalla completa y sin controles, para ver la Mesa 3D o la Partida como se vería jugando
 const docEl = document.documentElement;
 const fsActive = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 let vistaBefore = 'mesa';
 function enterPlay() {
   vistaBefore = body.dataset.vista;
   stopDemo();
-  if (body.dataset.vista !== 'mesa') $('#vistas button[data-vista="mesa"]').click();
+  // desde la Mesa 3D queda la mesa; desde las otras vistas, la pantalla de Partida
+  if (body.dataset.vista !== 'mesa' && body.dataset.vista !== 'partida') $('#vistas button[data-vista="partida"]').click();
   if (!boardOn()) { $('#boardOn').checked = true; setBoard(true); }
   body.classList.add('playing');
   body.classList.remove('panel-open');
@@ -1170,7 +1180,7 @@ function leavePlay() {
   bPlayMode.querySelector('span').textContent = 'En juego';
   if (fsActive()) { const ex = document.exitFullscreen || document.webkitExitFullscreen; try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
   setOverlay();
-  if (vistaBefore !== 'mesa') $(`#vistas button[data-vista="${vistaBefore}"]`).click();
+  if (vistaBefore !== body.dataset.vista) $(`#vistas button[data-vista="${vistaBefore}"]`).click();
 }
 bPlayMode.addEventListener('pointerdown', e => e.stopPropagation());
 bPlayMode.addEventListener('click', e => { e.stopPropagation(); audio(); body.classList.contains('playing') ? leavePlay() : enterPlay(); });
@@ -1181,6 +1191,121 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && body.classLi
 
 setOverlay();
 if (overlayOn()) { openPanel(); closePanel(2500); }
+
+/* =========================================================
+   Vista Partida: el tablero arriba, tu mano debajo y la información para jugar abajo
+   Nombres y números de relleno; la mano, el mazo, el descarte y las piezas son los de la mesa.
+   ========================================================= */
+const PHASES = [
+  {n: 'Amanecer', t: 'Juntá tus recursos y poné madera en tus muelles.'},
+  {n: 'Día',      t: 'Fabricá con tus edificios y hacé hasta 3 acciones: mover, combatir, construir o reclutar.'},
+  {n: 'Anochecer', t: 'Robá 1 carta, más extras por tus edificios. Si tenés más de 5, descartá.'}
+];
+const BROWS = [
+  {n: 'Muelles',  pts: [0, 1, 2, 3, 4, 5]},
+  {n: 'Talleres', pts: [0, 2, 2, 3, 4, 5]},
+  {n: 'Posadas',  pts: [0, 1, 2, 3, 3, 4]}
+];
+const G = {round: 3, phase: 1, acts: 3, score: [12, 9, 7, 5], built: [2, 1, 1], oppHand: [0, 4, 2], oppItems: [[], ['Farol'], ['Mapa', 'Cuerda']], sel: -1};
+const hudHand = $('#hhCards'), hudInfo = $('#hudInfo');
+const isPartida = () => body.dataset.vista === 'partida';
+const facIcon = (f, cls = '') => `<svg viewBox="0 0 40 40" class="ficon ${cls}" style="--k:${f.c}">${SHAPE[f.sh]}</svg>`;
+const onBoard = (fi, kind = 'war') => pieces.filter(p => p.fi === fi && p.kind === kind).length;
+const itemChip = (t, made) => `<span class="it${made ? ' made' : ''}">${t}</span>`;
+
+let handSig = '';
+function renderHand() {
+  const sig = hand.map(c => cards.indexOf(c)).join(',') + '|' + body.dataset.baraja + '|' + G.sel;
+  if (sig === handSig) return;
+  handSig = sig;
+  hudHand.innerHTML = hand.length
+    ? hand.map((c, i) => `<button class="mc hc${i === G.sel ? ' sel' : ''}" data-i="${i}" aria-label="Carta ${i + 1}">${c.inner.querySelector('.face').outerHTML}</button>`).join('')
+    : '<p class="hh-empty">No tenés cartas en mano.</p>';
+  $('#hhCount').textContent = `${hand.length} de ${HAND_MAX}`;
+}
+
+function renderInfo() {
+  const me = FACS[GUILD], ph = PHASES[G.phase];
+  const war = onBoard(GUILD), made = crafted.length;
+  const madeItems = ITEMS.slice(0, made).map(t => t[0]);
+  const taken = new Set([...madeItems, ...G.oppItems.flat()]);
+  hudInfo.innerHTML = `
+  <section class="ib ib-turn">
+    <h3>Ronda ${G.round} · tu turno</h3>
+    <ol class="phases">${PHASES.map((p, i) => `<li class="${i === G.phase ? 'on' : i < G.phase ? 'past' : ''}">${p.n}</li>`).join('')}</ol>
+    <p class="ph-txt">${ph.t}</p>
+    ${G.phase === 1 ? `<div class="acts" aria-label="Acciones que quedan">${[0, 1, 2].map(i => `<i class="${i < G.acts ? 'on' : ''}"></i>`).join('')}<span>${G.acts} acciones</span></div>` : ''}
+    <button class="hbtn primary" id="hNext">${G.phase === 2 ? 'Robar y terminar turno' : 'Siguiente fase'}</button>
+  </section>
+
+  <section class="ib ib-me" style="--k:${me.c}">
+    <h3>${facIcon(me)}${me.n}<b class="pts">${G.score[GUILD]} <small>puntos</small></b></h3>
+    <div class="brows">${BROWS.map((r, ri) => `<div class="brow"><span class="bn">${r.n}</span>${r.pts.map((p, k) =>
+      `<button class="bs${k < G.built[ri] ? ' used' : ''}${k === G.built[ri] ? ' next' : ''}" data-r="${ri}" data-k="${k}" title="${k < G.built[ri] ? 'Construido' : 'Construir: +' + p}">${k < G.built[ri] ? '' : '+' + p}</button>`).join('')}</div>`).join('')}</div>
+    <div class="mestats">
+      <div><b>${war}</b><small>guerreros en el tablero</small></div>
+      <div><b>${Math.max(0, 25 - war)}</b><small>en reserva</small></div>
+      <div><b>${onBoard(GUILD, 'bld')}</b><small>edificios</small></div>
+    </div>
+    <div class="made-row"><small>Fabricado</small>${madeItems.length ? madeItems.map(t => itemChip(t, true)).join('') : '<span class="none">nada todavía</span>'}</div>
+  </section>
+
+  <section class="ib ib-opps">
+    <h3>Rivales</h3>
+    ${FACS.map((f, i) => i === GUILD ? '' : `<div class="opp" style="--k:${f.c}">
+      ${facIcon(f)}<b class="on">${f.n}</b>
+      <span class="pts">${G.score[i]}</span>
+      <span class="hand" title="Cartas en mano">${i === 1 ? Math.max(opp.length, G.oppHand[0]) : G.oppHand[i - 1]}</span>
+      <span class="war" title="Guerreros en el tablero">${onBoard(i)}</span>
+      <span class="its">${G.oppItems[i - 1].map(t => itemChip(t, true)).join('') || '<span class="none">sin objetos</span>'}</span>
+    </div>`).join('')}
+    <p class="legend"><span class="hand">cartas</span><span class="war">guerreros</span></p>
+  </section>
+
+  <section class="ib ib-table">
+    <h3>Mesa</h3>
+    <div class="piles">
+      <div class="pile"><i class="mini-back"></i><b>${deck.length}</b><small>Mazo</small></div>
+      <div class="pile"><i class="mini-face"></i><b>${done.length}</b><small>Descarte</small></div>
+    </div>
+    <small class="lbl">Objetos para fabricar</small>
+    <div class="items">${ITEMS.map(t => `<span class="it${taken.has(t[0]) ? ' gone' : ''}">${t[0]} <b>${t[1]}</b></span>`).join('')}</div>
+  </section>`;
+}
+
+function renderHUD() { if (!isPartida()) return; renderHand(); renderInfo(); }
+let hudTimer = 0;
+function hudLoop(on) { clearInterval(hudTimer); if (on) { handSig = ''; renderHUD(); hudTimer = setInterval(renderHUD, 400); } }
+
+hudHand.addEventListener('click', e => {
+  const b = e.target.closest('.hc'); if (!b) return;
+  audio(); snd('flick', .5);
+  G.sel = G.sel === +b.dataset.i ? -1 : +b.dataset.i; renderHand();
+});
+const selCard = () => { const c = hand[G.sel]; G.sel = -1; return c; };
+$('#hCraft').addEventListener('click', act(() => { const c = selCard(); serial(() => craft(c)); }));
+$('#hSpend').addEventListener('click', act(() => { const c = selCard(); serial(() => spend(c)); if (G.phase === 1 && G.acts) G.acts--; }));
+$('#hDraw').addEventListener('click', act(() => serial(() => drawEnd())));
+hudInfo.addEventListener('click', e => {
+  if (e.target.closest('#hNext')) {
+    audio(); snd('flick', .5);
+    if (G.phase === 2) {
+      serial(() => drawEnd());
+      G.phase = 0; G.round++; G.acts = 3;
+    } else G.phase++;
+    renderInfo(); return;
+  }
+  const s = e.target.closest('.bs');
+  if (s) {
+    const r = +s.dataset.r, k = +s.dataset.k;
+    audio();
+    if (k === G.built[r] && k < BROWS[r].pts.length) {
+      G.score[GUILD] += BROWS[r].pts[k]; G.built[r]++; snd('coin', .6);
+      if (G.phase === 1 && G.acts) G.acts--;
+    } else if (k === G.built[r] - 1) { G.built[r]--; G.score[GUILD] = Math.max(0, G.score[GUILD] - BROWS[r].pts[k]); }
+    renderInfo();
+  }
+});
 
 /* ---------- Inicio ---------- */
 build();

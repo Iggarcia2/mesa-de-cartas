@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mesa de cartas: pruebas visuales</title>
-<meta name="claude:search" content="Mesa de pruebas para un juego de cartas: cartas animadas que se reparten, se juegan y caen sobre la mesa con rebote y sombra. Se puede cambiar la cámara entre vista cenital, tres cuartos y primera persona, y elegir entre cinco ambientaciones como paño verde, taberna de madera o mesa nocturna. Incluye un tablero de islas unidas por puentes y rutas de barco, con bajíos marcados con letras, piezas que se agregan y se mueven, dados y pista de puntos, y los movimientos de cartas de un turno: robar, gastar, fabricar y emboscar. Sirve para comparar estéticas de un juego de naipes con baraja francesa o española.">
+<meta name="claude:search" content="Mesa de pruebas para un juego de cartas: cartas animadas que se reparten, se juegan y caen sobre la mesa con rebote y sombra. Se puede cambiar la cámara entre vista cenital, tres cuartos y primera persona, y elegir entre cinco ambientaciones como paño verde, taberna de madera o mesa nocturna. Incluye un tablero de islas unidas por puentes y rutas de barco, con bajíos marcados con letras, piezas que se agregan y se mueven, dados y pista de puntos, y los movimientos de cartas de un turno: robar, gastar, fabricar y emboscar. Tiene una pantalla de partida con el tablero arriba, la mano y la información para jugar: fases del turno, tablero de facción, rivales, mazo y descarte. Sirve para comparar estéticas de un juego de naipes con baraja francesa o española.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;600;700&family=Outfit:wght@500;700&family=Playfair+Display:wght@700&family=Roboto+Slab:wght@600;800&family=Rye&display=swap">
@@ -40,6 +40,17 @@
     </button>
   </section>
 
+  <section class="hud hud-hand" aria-label="Tu mano">
+    <div class="hh-head"><b>Tu mano</b><span id="hhCount"></span><small>Elegí una carta y después Fabricar o Gastar.</small></div>
+    <div class="hh-cards" id="hhCards"></div>
+    <div class="hh-btns">
+      <button class="hbtn" id="hCraft" type="button">Fabricar</button>
+      <button class="hbtn" id="hSpend" type="button">Gastar</button>
+      <button class="hbtn" id="hDraw" type="button">Robar</button>
+    </div>
+  </section>
+  <section class="hud hud-info" id="hudInfo" aria-label="Información para jugar"></section>
+
   <section class="screens" id="screens" aria-label="Pantallas de la interfaz"></section>
 
   <button class="ptab" id="ptab" type="button" aria-label="Mostrar el panel"><i></i><i></i><i></i></button>
@@ -53,8 +64,9 @@
 
     <div class="group">
       <h2>Qué ver</h2>
-      <div class="seg" id="vistas">
+      <div class="seg two" id="vistas">
         <button data-vista="mesa" class="on">Mesa 3D</button>
+        <button data-vista="partida">Partida</button>
         <button data-vista="tablero">Tablero</button>
         <button data-vista="pantallas">Pantallas</button>
       </div>
