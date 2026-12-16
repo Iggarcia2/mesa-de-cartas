@@ -1193,25 +1193,26 @@ setOverlay();
 if (overlayOn()) { openPanel(); closePanel(2500); }
 
 /* =========================================================
-   Vista Partida: el tablero arriba, tu mano debajo y la información para jugar abajo
-   Nombres y números de relleno; la mano, el mazo, el descarte y las piezas son los de la mesa.
+   Vista Partida: el tablero arriba, tu mano debajo y, abajo de las cartas, toda la información para jugar
+   con el mismo aspecto que las Pantallas. Nombres y números de relleno; la mano, el mazo, el descarte,
+   lo fabricado y las piezas son los de la mesa.
    ========================================================= */
 const PHASES = [
-  {n: 'Amanecer', t: 'Juntá tus recursos y poné madera en tus muelles.'},
-  {n: 'Día',      t: 'Fabricá con tus edificios y hacé hasta 3 acciones: mover, combatir, construir o reclutar.'},
+  {n: 'Amanecer',  t: 'Juntá tus recursos y poné madera en tus muelles.'},
+  {n: 'Día',       t: 'Fabricá y hacé hasta 3 acciones: mover, combatir, construir o reclutar.'},
   {n: 'Anochecer', t: 'Robá 1 carta, más extras por tus edificios. Si tenés más de 5, descartá.'}
 ];
-const BROWS = [
-  {n: 'Muelles',  pts: [0, 1, 2, 3, 4, 5]},
-  {n: 'Talleres', pts: [0, 2, 2, 3, 4, 5]},
-  {n: 'Posadas',  pts: [0, 1, 2, 3, 3, 4]}
-];
-const G = {round: 3, phase: 1, acts: 3, score: [12, 9, 7, 5], built: [2, 1, 1], oppHand: [0, 4, 2], oppItems: [[], ['Farol'], ['Mapa', 'Cuerda']], sel: -1};
+const G = {open: false, round: 3, phase: 1, acts: 3, base: [12, 9, 7, 5], prog: 0, posts: [false, false, false], leaders: 0, follow: 0,
+  oppHand: [3, 4, 2], oppItems: [[], ['Farol'], ['Mapa', 'Cuerda']], oppInPlay: ['', 'Torre vigía', 'Alianza secreta'], sel: -1};
 const hudHand = $('#hhCards'), hudInfo = $('#hudInfo');
 const isPartida = () => body.dataset.vista === 'partida';
-const facIcon = (f, cls = '') => `<svg viewBox="0 0 40 40" class="ficon ${cls}" style="--k:${f.c}">${SHAPE[f.sh]}</svg>`;
+const facIcon = f => `<svg viewBox="0 0 40 40" class="ficon" style="--k:${f.c}">${SHAPE[f.sh]}</svg>`;
 const onBoard = (fi, kind = 'war') => pieces.filter(p => p.fi === fi && p.kind === kind).length;
-const itemChip = (t, made) => `<span class="it${made ? ' made' : ''}">${t}</span>`;
+const progPts = () => PTS.slice(0, G.prog + 1).reduce((a, b) => a + b, 0);
+const scoreOf = i => i === GUILD ? G.base[i] + progPts() : G.base[i];
+const myItems = () => ITEMS.slice(0, crafted.length).map(t => t[0]);
+const itemsOf = i => i === GUILD ? myItems() : G.oppItems[i - 1];
+const handOf = i => i === GUILD ? hand.length : i === 1 ? Math.max(opp.length, G.oppHand[0]) : G.oppHand[i - 1];
 
 let handSig = '';
 function renderHand() {
@@ -1220,62 +1221,86 @@ function renderHand() {
   handSig = sig;
   hudHand.innerHTML = hand.length
     ? hand.map((c, i) => `<button class="mc hc${i === G.sel ? ' sel' : ''}" data-i="${i}" aria-label="Carta ${i + 1}">${c.inner.querySelector('.face').outerHTML}</button>`).join('')
-    : '<p class="hh-empty">No tenés cartas en mano.</p>';
-  $('#hhCount').textContent = `${hand.length} de ${HAND_MAX}`;
+    : '<p class="sub">No tenés cartas en mano.</p>';
+  $('#hhCount').textContent = `${hand.length} de ${HAND_MAX} cartas`;
 }
 
 function renderInfo() {
-  const me = FACS[GUILD], ph = PHASES[G.phase];
-  const war = onBoard(GUILD), made = crafted.length;
-  const madeItems = ITEMS.slice(0, made).map(t => t[0]);
-  const taken = new Set([...madeItems, ...G.oppItems.flat()]);
-  hudInfo.innerHTML = `
-  <section class="ib ib-turn">
-    <h3>Ronda ${G.round} · tu turno</h3>
+  const me = FACS[GUILD], ph = PHASES[G.phase], war = onBoard(GUILD);
+  const taken = new Set(FACS.flatMap((_, i) => itemsOf(i)));
+  const free = ITEMS.filter(t => !taken.has(t[0]));
+  const madeTitles = crafted.map(c => (c.inner.querySelector('.ttl') || {}).textContent).filter(Boolean);
+  const actsHTML = `<div class="acts" aria-label="Acciones que quedan">${[0, 1, 2].map(i => `<i class="${i < G.acts ? 'on' : ''}"></i>`).join('')}<span>${G.acts} de 3 acciones</span></div>`;
+  const nextLabel = G.phase === 2 ? 'Robar y terminar turno' : 'Siguiente fase';
+  // resumen compacto, siempre visible
+  const summary = `
+  <div class="sheet sumbar">
+    <div class="sb sb-turn">
+      <small>Ronda ${G.round}</small>
+      <ol class="phases mini">${PHASES.map((p, i) => `<li class="${i === G.phase ? 'on' : i < G.phase ? 'past' : ''}" title="${p.t}">${p.n}</li>`).join('')}</ol>
+      ${G.phase === 1 ? actsHTML : ''}
+      <button class="btn primary" data-next>${nextLabel}</button>
+    </div>
+    <div class="sb sb-me" style="--k:${me.c}">
+      ${facIcon(me)}<b>${me.n}</b><span class="pts">${scoreOf(GUILD)}</span>
+      <div class="mtrack" title="Progreso: casilla ${G.prog + 1} de ${COST.length}">${COST.map((c, i) => `<i class="${i < G.prog ? 'used' : i === G.prog ? 'on' : ''}"></i>`).join('')}</div>
+      <small>${G.leaders} líderes · ${Math.max(0, 25 - war)} en reserva · ${G.follow} seguidores</small>
+    </div>
+    <div class="sb sb-table">
+      <span><b>${deck.length}</b> mazo</span><span><b>${done.length}</b> descarte</span><span><b>${free.reduce((a, t) => a + t[1], 0)}</b> puntos en juego</span>
+    </div>
+    <div class="sb sb-opps">${FACS.map((f, i) => i === GUILD ? '' : `<span class="ro" style="--k:${f.c}" title="${f.n}">${facIcon(f)}<b>${scoreOf(i)}</b><span class="hand">${handOf(i)}</span><span class="nobj">${itemsOf(i).length} obj.</span></span>`).join('')}</div>
+    <button class="btn more" id="hMore" aria-expanded="${G.open}">${G.open ? 'Ver menos' : 'Ver todo'}<i class="chev"></i></button>
+  </div>`;
+  hudInfo.innerHTML = summary + (G.open ? `<div class="grid">
+  <article class="sheet fpanel" style="--k:${me.c}">
+    <h2 class="ph">${facIcon(me)}${me.n}<span class="pts">${scoreOf(GUILD)} <small>puntos</small></span></h2>
+    <h3>Progreso</h3>
+    <div class="track">${COST.map((c, i) => `<button class="slot${i < G.prog ? ' used' : ''}${i === G.prog ? ' on' : ''}" data-p="${i}"><span>${c}</span>${HEX}<b>+${PTS[i]}</b></button>`).join('')}</div>
+    <p class="sub">Arriba, lo que cuesta cada ficha; abajo, los puntos que da. Tocá una casilla para avanzar.</p>
+    <h3>Puestos</h3>
+    <div class="posts">${POSTS.map((p, i) => `<div class="puesto${G.posts[i] ? ' taken' : ''}" data-post="${i}" role="button" tabindex="0" style="--p:${p[1]}"><b>${p[0]}</b><span>${G.posts[i] ? 'ocupado' : 'disponible'}</span></div>`).join('')}</div>
+    <div class="stats"><div><b>${G.leaders}</b><small>Líderes</small></div><div><b>${Math.max(0, 25 - war)}</b><small>En reserva</small></div><div><b>${G.follow}</b><small>Seguidores</small></div></div>
+  </article>
+
+  <article class="sheet tsum">
+    <h2 class="ph">Mesa</h2>
+    <div class="stats four"><div><b>${deck.length}</b><small>Cartas en el mazo</small></div><div><b>${done.length}</b><small>Descarte</small></div><div><b>${G.round}</b><small>Ronda</small></div><div><b>${free.reduce((a, t) => a + t[1], 0)}</b><small>Puntos en juego</small></div></div>
+    <h3>Turno de ${me.n}</h3>
     <ol class="phases">${PHASES.map((p, i) => `<li class="${i === G.phase ? 'on' : i < G.phase ? 'past' : ''}">${p.n}</li>`).join('')}</ol>
-    <p class="ph-txt">${ph.t}</p>
-    ${G.phase === 1 ? `<div class="acts" aria-label="Acciones que quedan">${[0, 1, 2].map(i => `<i class="${i < G.acts ? 'on' : ''}"></i>`).join('')}<span>${G.acts} acciones</span></div>` : ''}
-    <button class="hbtn primary" id="hNext">${G.phase === 2 ? 'Robar y terminar turno' : 'Siguiente fase'}</button>
-  </section>
-
-  <section class="ib ib-me" style="--k:${me.c}">
-    <h3>${facIcon(me)}${me.n}<b class="pts">${G.score[GUILD]} <small>puntos</small></b></h3>
-    <div class="brows">${BROWS.map((r, ri) => `<div class="brow"><span class="bn">${r.n}</span>${r.pts.map((p, k) =>
-      `<button class="bs${k < G.built[ri] ? ' used' : ''}${k === G.built[ri] ? ' next' : ''}" data-r="${ri}" data-k="${k}" title="${k < G.built[ri] ? 'Construido' : 'Construir: +' + p}">${k < G.built[ri] ? '' : '+' + p}</button>`).join('')}</div>`).join('')}</div>
-    <div class="mestats">
-      <div><b>${war}</b><small>guerreros en el tablero</small></div>
-      <div><b>${Math.max(0, 25 - war)}</b><small>en reserva</small></div>
-      <div><b>${onBoard(GUILD, 'bld')}</b><small>edificios</small></div>
+    <p class="sub">${ph.t}</p>
+    <div class="turnrow">
+      ${G.phase === 1 ? actsHTML : '<span></span>'}
+      <button class="btn primary" data-next>${nextLabel}</button>
     </div>
-    <div class="made-row"><small>Fabricado</small>${madeItems.length ? madeItems.map(t => itemChip(t, true)).join('') : '<span class="none">nada todavía</span>'}</div>
-  </section>
+    <table><thead><tr><th>Facción</th><th>Puntos</th><th>En mano</th><th>Objetos</th></tr></thead>
+      <tbody>${FACS.map((f, i) => `<tr${i === GUILD ? ' class="me"' : ''}><td><i class="dot" style="--k:${f.c}"></i>${f.n}${i === GUILD ? ' <small>(vos)</small>' : ''}</td><td>${scoreOf(i)}</td><td>${handOf(i)}</td><td>${itemsOf(i).join(', ') || 'ninguno'}</td></tr>`).join('')}</tbody></table>
+  </article>
 
-  <section class="ib ib-opps">
-    <h3>Rivales</h3>
-    ${FACS.map((f, i) => i === GUILD ? '' : `<div class="opp" style="--k:${f.c}">
-      ${facIcon(f)}<b class="on">${f.n}</b>
-      <span class="pts">${G.score[i]}</span>
-      <span class="hand" title="Cartas en mano">${i === 1 ? Math.max(opp.length, G.oppHand[0]) : G.oppHand[i - 1]}</span>
-      <span class="war" title="Guerreros en el tablero">${onBoard(i)}</span>
-      <span class="its">${G.oppItems[i - 1].map(t => itemChip(t, true)).join('') || '<span class="none">sin objetos</span>'}</span>
-    </div>`).join('')}
-    <p class="legend"><span class="hand">cartas</span><span class="war">guerreros</span></p>
-  </section>
-
-  <section class="ib ib-table">
-    <h3>Mesa</h3>
-    <div class="piles">
-      <div class="pile"><i class="mini-back"></i><b>${deck.length}</b><small>Mazo</small></div>
-      <div class="pile"><i class="mini-face"></i><b>${done.length}</b><small>Descarte</small></div>
-    </div>
-    <small class="lbl">Objetos para fabricar</small>
-    <div class="items">${ITEMS.map(t => `<span class="it${taken.has(t[0]) ? ' gone' : ''}">${t[0]} <b>${t[1]}</b></span>`).join('')}</div>
-  </section>`;
+  <article class="sheet tsum">
+    <h2 class="ph">En juego</h2>
+    <div class="inplay">${FACS.map((f, i) => {
+      const what = i === GUILD ? madeTitles : [G.oppInPlay[i - 1], ...G.oppItems[i - 1]].filter(Boolean);
+      return `<div style="--k:${f.c}"><b>${f.n}</b><small>${what.length ? what.join(', ') + '.' : 'Nada todavía.'}</small></div>`;
+    }).join('')}</div>
+    <h3>Objetos sin fabricar</h3>
+    <div class="chips">${free.length ? free.map(t => `<span>${t[0]} <b>${t[1]}</b></span>`).join('') : '<span>Ya se fabricaron todos</span>'}</div>
+    <h3>Tus piezas</h3>
+    <div class="stats"><div><b>${war}</b><small>Guerreros en el tablero</small></div><div><b>${onBoard(GUILD, 'bld')}</b><small>Edificios</small></div><div><b>${onBoard(GUILD, 'tok')}</b><small>Fichas</small></div></div>
+  </article></div>` : '');
 }
 
 function renderHUD() { if (!isPartida()) return; renderHand(); renderInfo(); }
-let hudTimer = 0;
-function hudLoop(on) { clearInterval(hudTimer); if (on) { handSig = ''; renderHUD(); hudTimer = setInterval(renderHUD, 400); } }
+let hudTimer = 0, hudBusy = false;
+// se redibuja solo si cambió algo, para no cortar un toque a medio camino
+let infoSig = '';
+function hudTick() {
+  if (!isPartida()) return;
+  renderHand();
+  const sig = [deck.length, done.length, crafted.length, hand.length, opp.length, pieces.length, ...pieces.map(p => p.fi + ':' + p.kind)].join(',');
+  if (sig !== infoSig) { infoSig = sig; renderInfo(); }
+}
+function hudLoop(on) { clearInterval(hudTimer); if (on) { handSig = infoSig = ''; renderHUD(); hudTimer = setInterval(hudTick, 400); } }
 
 hudHand.addEventListener('click', e => {
   const b = e.target.closest('.hc'); if (!b) return;
@@ -1283,29 +1308,23 @@ hudHand.addEventListener('click', e => {
   G.sel = G.sel === +b.dataset.i ? -1 : +b.dataset.i; renderHand();
 });
 const selCard = () => { const c = hand[G.sel]; G.sel = -1; return c; };
+const useAct = () => { if (G.phase === 1 && G.acts) G.acts--; };
 $('#hCraft').addEventListener('click', act(() => { const c = selCard(); serial(() => craft(c)); }));
-$('#hSpend').addEventListener('click', act(() => { const c = selCard(); serial(() => spend(c)); if (G.phase === 1 && G.acts) G.acts--; }));
+$('#hSpend').addEventListener('click', act(() => { const c = selCard(); serial(() => spend(c)); useAct(); renderInfo(); }));
 $('#hDraw').addEventListener('click', act(() => serial(() => drawEnd())));
 hudInfo.addEventListener('click', e => {
-  if (e.target.closest('#hNext')) {
+  if (e.target.closest('#hMore')) { audio(); snd('flick', .5); G.open = !G.open; renderInfo(); return; }
+  if (e.target.closest('[data-next]')) {
     audio(); snd('flick', .5);
-    if (G.phase === 2) {
-      serial(() => drawEnd());
-      G.phase = 0; G.round++; G.acts = 3;
-    } else G.phase++;
+    if (G.phase === 2) { serial(() => drawEnd()); G.phase = 0; G.round++; G.acts = 3; } else G.phase++;
     renderInfo(); return;
   }
-  const s = e.target.closest('.bs');
-  if (s) {
-    const r = +s.dataset.r, k = +s.dataset.k;
-    audio();
-    if (k === G.built[r] && k < BROWS[r].pts.length) {
-      G.score[GUILD] += BROWS[r].pts[k]; G.built[r]++; snd('coin', .6);
-      if (G.phase === 1 && G.acts) G.acts--;
-    } else if (k === G.built[r] - 1) { G.built[r]--; G.score[GUILD] = Math.max(0, G.score[GUILD] - BROWS[r].pts[k]); }
-    renderInfo();
-  }
+  const s = e.target.closest('.slot');
+  if (s) { audio(); snd('flick', .5); G.prog = +s.dataset.p; useAct(); renderInfo(); return; }
+  const p = e.target.closest('.puesto');
+  if (p) { audio(); const i = +p.dataset.post; G.posts[i] = !G.posts[i]; G.leaders = G.posts.filter(Boolean).length; G.follow = G.leaders * 2; renderInfo(); }
 });
+hudInfo.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.puesto')) { e.preventDefault(); e.target.click(); } });
 
 /* ---------- Inicio ---------- */
 build();
