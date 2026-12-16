@@ -755,7 +755,6 @@ body[data-vista="partida"] .pdeck:disabled{cursor:default}
 .plabel{display:inline-flex;align-items:baseline;gap:6px;padding:4px 12px;border-radius:6px;font-size:15px;color:#3a2414;
   background:linear-gradient(180deg,#f3e6c4,#dcc391);border:1px solid #7e5c30;box-shadow:0 2px 0 #5e4122,0 4px 8px rgba(0,0,0,.4)}
 .plabel b{font-size:18px;color:#8e321f;opacity:1}
-body.playing .pile{display:none}
 
 /* la mano: sin caja, las cartas apoyadas en los tablones, en abanico y con canto */
 body[data-vista="partida"] .hud .sheet.hh{background:none;border:0;box-shadow:none;padding:8px 6px 4px}
