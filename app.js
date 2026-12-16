@@ -107,11 +107,18 @@ function goCam(tilt) {
 /* ---------- Ajuste al tamaño de pantalla ---------- */
 // En la vista Tablero la escena se acerca al tablero (540 × 340, centro en 500, 310) y se puede arrastrar
 const view = {zoom: 1, x: 0, y: 0};
+const canPan = () => body.dataset.vista === 'tablero';
+// en la Partida, si la pantalla es ancha, el mazo y el descarte van a los costados del tablero
+const sideRoom = () => body.dataset.vista === 'partida' && stage.clientWidth >= 760 ? Math.min(220, Math.max(130, stage.clientWidth * .13)) : 0;
 function fitStage() {
   if (isBV()) {
-    const s = Math.min(stage.clientWidth / 556, stage.clientHeight / (356 + cam.tilt * 1.6)) * view.zoom;
-    fit.style.transform = `translate3d(${view.x}px,${view.y + 10 * s}px,0) scale3d(${s},${s},${s})`;
-    stage.style.perspective = (1100 * s / view.zoom) + 'px';
+    // en la Partida el tablero queda fijo: siempre entero y centrado, sin zoom ni arrastre
+    const v = canPan() ? view : {zoom: .93, x: 0, y: 0};
+    const side = sideRoom();
+    const s = Math.min((stage.clientWidth - 2 * side) / 556, stage.clientHeight / (356 + cam.tilt * 1.6)) * v.zoom;
+    stage.style.setProperty('--side', side + 'px');
+    fit.style.transform = `translate3d(${v.x}px,${v.y + 10 * s}px,0) scale3d(${s},${s},${s})`;
+    stage.style.perspective = (1100 * s / v.zoom) + 'px';
     return;
   }
   const s = Math.min(stage.clientWidth / 1100, stage.clientHeight / 760);
@@ -1046,7 +1053,7 @@ $('#vistas').addEventListener('click', e => {
   body.classList.toggle('boardview', v === 'tablero' || v === 'partida');
   $('#vistas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   setOverlay();
-  hudLoop(v === 'partida');
+  pileSig = ''; hudLoop(v === 'partida');
   if (v === 'tablero' || v === 'partida') {
     stopDemo();
     if (!boardOn()) { $('#boardOn').checked = true; setBoard(true); }
@@ -1055,7 +1062,7 @@ $('#vistas').addEventListener('click', e => {
       $('#tools button[data-tool="move"]').click();   // en la partida, tocar una pieza la mueve
       if (!hand.length) gsap.delayedCall(.3, startGame);
     }
-    goCam(v === 'partida' ? 16 : 22);
+    goCam(v === 'partida' ? 0 : 22);
     requestAnimationFrame(fitStage); countPieces();
     return;
   }
@@ -1087,7 +1094,7 @@ $('#bReset').addEventListener('click', act(() => {
 }));
 // rueda para acercar hacia el puntero, arrastrar para mover
 stage.addEventListener('wheel', e => {
-  if (!inBoardView()) return;
+  if (!canPan()) return;
   e.preventDefault();
   const r = stage.getBoundingClientRect(), cx = e.clientX - r.left - r.width / 2, cy = e.clientY - r.top - r.height / 2;
   const f = e.deltaY < 0 ? 1.12 : 1 / 1.12, z0 = view.zoom;
@@ -1098,7 +1105,7 @@ stage.addEventListener('wheel', e => {
 }, {passive: false});
 let drag = null;
 stage.addEventListener('pointerdown', e => {
-  if (!inBoardView() || e.button) return;
+  if (!canPan() || e.button) return;
   drag = {x: e.clientX, y: e.clientY, vx: view.x, vy: view.y}; dragged = false;
 });
 window.addEventListener('pointermove', e => {
@@ -1204,6 +1211,13 @@ const PHASES = [
 ];
 const G = {open: false, round: 3, phase: 1, acts: 3, base: [12, 9, 7, 5], prog: 0, posts: [false, false, false], leaders: 0, follow: 0,
   oppHand: [3, 4, 2], oppItems: [[], ['Farol'], ['Mapa', 'Cuerda']], oppInPlay: ['', 'Torre vigía', 'Alianza secreta'], sel: -1};
+// íconos de la Partida (dibujos propios): timón, cofre, brújula y doblón
+const ICO = {
+  wheel: '<svg class="pico" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5M4.6 4.6l3.5 3.5M15.9 15.9l3.5 3.5M4.6 19.4l3.5-3.5M15.9 8.1l3.5-3.5"/></g></svg>',
+  chest: '<svg class="pico" viewBox="0 0 24 24"><path d="M3 10.5C3 6.4 6.6 4 12 4s9 2.4 9 6.5V20H3z" fill="#8a5a2b" stroke="#3a2414" stroke-width="1.4"/><path d="M3 11h18" stroke="#3a2414" stroke-width="1.4"/><path d="M7 4.8V20M17 4.8V20" stroke="#c9a24a" stroke-width="1.6"/><rect x="10" y="9.5" width="4" height="4.5" rx="1" fill="#e6c25a" stroke="#3a2414" stroke-width="1"/></svg>',
+  compass: '<svg class="pico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f3e6c6" stroke="#3a2414" stroke-width="1.6"/><path d="M12 4.5l2.2 7.5L12 19.5 9.8 12z" fill="#a8322a"/><path d="M12 12l2.2 0L12 19.5z" fill="#3a2414"/><circle cx="12" cy="12" r="1.3" fill="#3a2414"/></svg>',
+  coin: '<svg class="pico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#e2b84a" stroke="#8a5f12" stroke-width="1.6"/><circle cx="12" cy="12" r="6.8" fill="none" stroke="#b5861f" stroke-width="1.2"/><path d="M12 7.5v9M9.5 10h5M9.5 14h5" stroke="#8a5f12" stroke-width="1.5" stroke-linecap="round"/></svg>'
+};
 const hudHand = $('#hhCards'), hudInfo = $('#hudInfo');
 const isPartida = () => body.dataset.vista === 'partida';
 const facIcon = f => `<svg viewBox="0 0 40 40" class="ficon" style="--k:${f.c}">${SHAPE[f.sh]}</svg>`;
@@ -1220,7 +1234,7 @@ function renderHand() {
   if (sig === handSig) return;
   handSig = sig;
   hudHand.innerHTML = hand.length
-    ? hand.map((c, i) => `<button class="mc hc${i === G.sel ? ' sel' : ''}" data-i="${i}" aria-label="Carta ${i + 1}">${c.inner.querySelector('.face').outerHTML}</button>`).join('')
+    ? hand.map((c, i) => `<button class="mc hc${i === G.sel ? ' sel' : ''}" data-i="${i}" aria-label="Carta ${i + 1}" style="--o:${i - (hand.length - 1) / 2};--o2:${((i - (hand.length - 1) / 2) ** 2).toFixed(2)}">${c.inner.querySelector('.face').outerHTML}</button>`).join('')
     : '<p class="sub">No tenés cartas en mano.</p>';
   $('#hhCount').textContent = `${hand.length} de ${HAND_MAX} cartas`;
 }
@@ -1236,25 +1250,25 @@ function renderInfo() {
   const summary = `
   <div class="sheet sumbar">
     <div class="sb sb-turn">
-      <small>Ronda ${G.round}</small>
+      <small class="ico">${ICO.compass}Ronda ${G.round}</small>
       <ol class="phases mini">${PHASES.map((p, i) => `<li class="${i === G.phase ? 'on' : i < G.phase ? 'past' : ''}" title="${p.t}">${p.n}</li>`).join('')}</ol>
       ${G.phase === 1 ? actsHTML : ''}
-      <button class="btn primary" data-next>${nextLabel}</button>
+      <button class="btn primary" data-next>${ICO.wheel}${nextLabel}</button>
     </div>
     <div class="sb sb-me" style="--k:${me.c}">
-      ${facIcon(me)}<b>${me.n}</b><span class="pts">${scoreOf(GUILD)}</span>
+      ${facIcon(me)}<b>${me.n}</b><span class="pts">${ICO.coin}${scoreOf(GUILD)}</span>
       <div class="mtrack" title="Progreso: casilla ${G.prog + 1} de ${COST.length}">${COST.map((c, i) => `<i class="${i < G.prog ? 'used' : i === G.prog ? 'on' : ''}"></i>`).join('')}</div>
       <small>${G.leaders} líderes · ${Math.max(0, 25 - war)} en reserva · ${G.follow} seguidores</small>
     </div>
     <div class="sb sb-table">
-      <span><b>${deck.length}</b> mazo</span><span><b>${done.length}</b> descarte</span><span><b>${free.reduce((a, t) => a + t[1], 0)}</b> puntos en juego</span>
+      <span class="ico">${ICO.chest}<b>${deck.length}</b> mazo</span><span><b>${done.length}</b> descarte</span><span><b>${free.reduce((a, t) => a + t[1], 0)}</b> puntos en juego</span>
     </div>
     <div class="sb sb-opps">${FACS.map((f, i) => i === GUILD ? '' : `<span class="ro" style="--k:${f.c}" title="${f.n}">${facIcon(f)}<b>${scoreOf(i)}</b><span class="hand">${handOf(i)}</span><span class="nobj">${itemsOf(i).length} obj.</span></span>`).join('')}</div>
     <button class="btn more" id="hMore" aria-expanded="${G.open}">${G.open ? 'Ver menos' : 'Ver todo'}<i class="chev"></i></button>
   </div>`;
   hudInfo.innerHTML = summary + (G.open ? `<div class="grid">
   <article class="sheet fpanel" style="--k:${me.c}">
-    <h2 class="ph">${facIcon(me)}${me.n}<span class="pts">${scoreOf(GUILD)} <small>puntos</small></span></h2>
+    <h2 class="ph">${facIcon(me)}${me.n}<span class="pts">${ICO.coin}${scoreOf(GUILD)} <small>puntos</small></span></h2>
     <h3>Progreso</h3>
     <div class="track">${COST.map((c, i) => `<button class="slot${i < G.prog ? ' used' : ''}${i === G.prog ? ' on' : ''}" data-p="${i}"><span>${c}</span>${HEX}<b>+${PTS[i]}</b></button>`).join('')}</div>
     <p class="sub">Arriba, lo que cuesta cada ficha; abajo, los puntos que da. Tocá una casilla para avanzar.</p>
@@ -1271,7 +1285,7 @@ function renderInfo() {
     <p class="sub">${ph.t}</p>
     <div class="turnrow">
       ${G.phase === 1 ? actsHTML : '<span></span>'}
-      <button class="btn primary" data-next>${nextLabel}</button>
+      <button class="btn primary" data-next>${ICO.wheel}${nextLabel}</button>
     </div>
     <table><thead><tr><th>Facción</th><th>Puntos</th><th>En mano</th><th>Objetos</th></tr></thead>
       <tbody>${FACS.map((f, i) => `<tr${i === GUILD ? ' class="me"' : ''}><td><i class="dot" style="--k:${f.c}"></i>${f.n}${i === GUILD ? ' <small>(vos)</small>' : ''}</td><td>${scoreOf(i)}</td><td>${handOf(i)}</td><td>${itemsOf(i).join(', ') || 'ninguno'}</td></tr>`).join('')}</tbody></table>
@@ -1290,17 +1304,36 @@ function renderInfo() {
   </article></div>` : '');
 }
 
-function renderHUD() { if (!isPartida()) return; renderHand(); renderInfo(); }
+// mazo y descarte como pilas de cartas a los costados del tablero
+const pDeck = $('#pDeck'), pDone = $('#pDone');
+let pileSig = '';
+const layers = (n, a, b) => Array.from({length: n}, (_, k) => `${(-.4 * (k + 1)).toFixed(1)}px ${2 * (k + 1)}px 0 ${k % 2 ? b : a}`).join(',');
+function renderPiles() {
+  const top = done[done.length - 1] || pile[pile.length - 1];
+  const sig = deck.length + '|' + done.length + '|' + (top ? cards.indexOf(top) : -1) + '|' + body.dataset.baraja;
+  if (sig === pileSig) return;
+  pileSig = sig;
+  const nd = Math.min(9, Math.ceil(deck.length / 3)), nx = Math.min(9, Math.ceil(done.length / 2));
+  pDeck.querySelector('.stack').innerHTML = deck.length ? `<span class="back" style="box-shadow:${layers(nd, '#efe4c8', '#d6c6a0')},0 ${2 * nd + 10}px 18px rgba(0,0,0,.55)"></span>` : '<span class="empty"></span>';
+  pDone.querySelector('.stack').innerHTML = top ? `<span class="top" style="box-shadow:${layers(nx, '#efe4c8', '#d6c6a0')},0 ${2 * nx + 10}px 18px rgba(0,0,0,.55)">${top.inner.querySelector('.face').outerHTML}</span>` : '<span class="empty"></span>';
+  pDeck.querySelector('.pcount').textContent = deck.length;
+  pDone.querySelector('.pcount').textContent = done.length;
+  pDeck.disabled = !deck.length;
+}
+pDeck.addEventListener('pointerdown', e => e.stopPropagation());
+pDeck.addEventListener('click', act(() => serial(() => drawEnd())));
+function renderHUD() { if (!isPartida()) return; try { renderPiles(); } catch (e) { console.error(e); } try { renderHand(); } catch (e) { console.error(e); } try { renderInfo(); } catch (e) { console.error(e); } }
 let hudTimer = 0, hudBusy = false;
 // se redibuja solo si cambió algo, para no cortar un toque a medio camino
 let infoSig = '';
 function hudTick() {
   if (!isPartida()) return;
+  renderPiles();
   renderHand();
   const sig = [deck.length, done.length, crafted.length, hand.length, opp.length, pieces.length, ...pieces.map(p => p.fi + ':' + p.kind)].join(',');
   if (sig !== infoSig) { infoSig = sig; renderInfo(); }
 }
-function hudLoop(on) { clearInterval(hudTimer); if (on) { handSig = infoSig = ''; renderHUD(); hudTimer = setInterval(hudTick, 400); } }
+function hudLoop(on) { clearInterval(hudTimer); if (on) { handSig = infoSig = ''; hudTimer = setInterval(() => { try { hudTick(); } catch (e) { console.error(e); } }, 400); renderHUD(); } }
 
 hudHand.addEventListener('click', e => {
   const b = e.target.closest('.hc'); if (!b) return;

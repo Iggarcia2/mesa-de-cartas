@@ -665,3 +665,106 @@ body[data-vista="partida"] .hud{display:block}
 }
 
 body:not([data-vista="partida"]) .hud.screens{display:none}
+
+/* =========================================================
+   Partida con aire de barco: cubierta de tablones oscuros (del tono del marco del tablero)
+   y los datos en carteles de pergamino clavados encima. No depende del estilo de interfaz.
+   ========================================================= */
+/* las secciones de abajo usan la clase screens para tomar el aspecto de las Pantallas;
+   en modo superpuesto esa clase medía una pantalla entera y empujaba la información fuera de la vista */
+.hud.screens,body.overlay .hud.screens{height:auto;min-height:0}
+
+body[data-vista="partida"]{--plank:#3d2a18;--plank-d:#24170c;--parch:#efe0bb;--parch-d:#d9c08e;--nail:radial-gradient(circle,#8d8178 0 1.6px,#3a2e25 2.4px 3.2px,transparent 3.6px)}
+body[data-vista="partida"] .app{
+  background:
+    repeating-linear-gradient(180deg,transparent 0 60px,rgba(0,0,0,.6) 60px 62px,rgba(255,214,160,.07) 62px 63px,transparent 63px 64px),
+    repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 64px,rgba(0,0,0,.16) 64px 128px,rgba(255,235,200,.035) 128px 192px),
+    repeating-linear-gradient(178.6deg,rgba(255,240,210,.035) 0 2px,transparent 2px 9px,rgba(0,0,0,.05) 9px 11px,transparent 11px 17px),
+    repeating-linear-gradient(90deg,transparent 0 520px,rgba(0,0,0,.22) 520px 521px,transparent 521px 1040px),
+    var(--plank);
+  background-attachment:local}
+/* el tablero queda apoyado sobre los mismos tablones, sin otra caja de color */
+body[data-vista="partida"] .stage,body.overlay[data-vista="partida"] .stage{background:transparent;box-shadow:none}
+
+/* colores de pergamino y tinta para todo lo de abajo, sea cual sea el estilo elegido */
+body[data-vista="partida"] .hud{--sheet:var(--parch);--sink:#3a2414;--smuted:#6b5232;--sline:rgba(90,60,25,.3);--hfont:Georgia,"Palatino Linotype","Book Antiqua",serif;
+  --stat-bg:rgba(120,80,30,.13);--stat-shadow:none;--on-bg:#8e321f;--on-ink:#fbecc8;--on-shadow:none;--cta-bg:#8e321f;--cta-ink:#fbecc8;--accent:#b8541c;--icon-f:none;
+  --brad:6px;--rad:8px;--ph-line:2px;color:var(--sink)}
+body[data-vista="partida"] .hud .sheet{position:relative;border-radius:7px;border:1px solid #9b7a48;color:var(--sink);backdrop-filter:none;-webkit-backdrop-filter:none;
+  background:
+    var(--nail) 4px 4px/14px 14px no-repeat,var(--nail) calc(100% - 4px) 4px/14px 14px no-repeat,
+    var(--nail) 4px calc(100% - 4px)/14px 14px no-repeat,var(--nail) calc(100% - 4px) calc(100% - 4px)/14px 14px no-repeat,
+    radial-gradient(ellipse at 28% 18%,#f8eed6 0,var(--parch) 45%,var(--parch-d) 100%);
+  box-shadow:inset 0 0 22px rgba(120,78,28,.32),0 2px 0 rgba(0,0,0,.25),0 10px 20px rgba(0,0,0,.45)}
+body[data-vista="partida"] .hud .sheet h2,body[data-vista="partida"] .hud .sheet h3{color:var(--sink);font-family:var(--hfont)}
+body[data-vista="partida"] .hud .sheet h2.ph::before{display:none}
+body[data-vista="partida"] .hud .sheet h2.ph{border-bottom:2px solid rgba(90,60,25,.35)}
+body[data-vista="partida"] .hud .sub,body[data-vista="partida"] .hud small{color:var(--smuted)}
+
+/* la mano: una bandeja hundida en la cubierta, las cartas encima y el título tallado */
+body[data-vista="partida"] .hud .sheet.hh{background:linear-gradient(180deg,rgba(0,0,0,.42),rgba(0,0,0,.28));border:1px solid rgba(0,0,0,.55);border-radius:10px;
+  box-shadow:inset 0 3px 10px rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,220,170,.08),0 1px 0 rgba(255,220,170,.08)}
+body[data-vista="partida"] .hud .hh-head h2{color:#f1e1bc;text-shadow:0 1px 0 #000}
+body[data-vista="partida"] .hud .hh-head .sub{color:#cdb48a}
+body[data-vista="partida"] .hud .hh-cards{min-height:170px}
+
+/* botones como placas de madera clara; el principal en rojo de barniz */
+body[data-vista="partida"] .hud button,body[data-vista="partida"] .hud .btn{font-family:var(--sfont);color:#3a2414;background:linear-gradient(180deg,#f3e6c4,#dcc391);
+  border:1px solid #7e5c30;border-radius:6px;box-shadow:0 2px 0 #5e4122,0 5px 10px rgba(0,0,0,.35)}
+body[data-vista="partida"] .hud button:hover{background:linear-gradient(180deg,#f8ecd0,#e3cb9b)}
+body[data-vista="partida"] .hud button:active{transform:translateY(2px);box-shadow:0 0 0 #5e4122,0 2px 4px rgba(0,0,0,.35)}
+body[data-vista="partida"] .hud .btn.primary{color:#fbecc8;background:linear-gradient(180deg,#a5402a,#7a2918);border-color:#4a160b;box-shadow:0 2px 0 #4a160b,0 5px 10px rgba(0,0,0,.35)}
+body[data-vista="partida"] .hud .btn.primary:hover{background:linear-gradient(180deg,#b44a32,#85301d)}
+body[data-vista="partida"] .hud .hc,body[data-vista="partida"] .hud .hc:hover{background:none;border:0;box-shadow:none}
+body[data-vista="partida"] .hud .hh-btns .btn{font-family:var(--hfont);font-size:16px}
+
+/* íconos con tema */
+.pico{width:18px;height:18px;flex:none;vertical-align:-4px}
+.hud .btn .pico{margin-right:6px}
+.hud .btn.primary{display:inline-flex;align-items:center;justify-content:center}
+.hud .pts .pico{width:20px;height:20px;margin-right:4px;vertical-align:-3px}
+.hud .ico{display:inline-flex;align-items:center;gap:5px}
+body[data-vista="partida"] .hud .pts{font-family:var(--hfont);display:inline-flex;align-items:center}
+body[data-vista="partida"] .hud .phases li{font-family:var(--hfont)}
+body[data-vista="partida"] .hud .stats>div{background:rgba(120,80,30,.12);border:1px dashed rgba(90,60,25,.35);box-shadow:none}
+body[data-vista="partida"] .hud table th{color:var(--smuted)}
+body[data-vista="partida"] .hud table td,body[data-vista="partida"] .hud table th{border-color:rgba(90,60,25,.25)}
+body[data-vista="partida"] .hud .chips span{background:rgba(120,80,30,.13);border-color:rgba(90,60,25,.3);color:var(--sink)}
+body[data-vista="partida"] .hud .acts i{border-color:#6b5232}
+body[data-vista="partida"] .hud .acts i.on{background:#8e321f;border-color:#8e321f}
+
+/* en la Partida el tablero no se arrastra ni se acerca */
+body[data-vista="partida"] .stage{cursor:default;touch-action:manipulation}
+body[data-vista="partida"] .zoombar,body[data-vista="partida"] #bZoomIn,body[data-vista="partida"] #bZoomOut{display:none}
+
+/* mazo y descarte a los costados del tablero, como pilas de cartas en 3D */
+.pile{display:none}
+body[data-vista="partida"] .pile{--pw:calc(var(--side,0px) * .62);--cw:var(--pw);--ch:calc(var(--pw) * 1.375);--cr:10px;
+  position:absolute;top:50%;z-index:3;display:flex;flex-direction:column;align-items:center;gap:14px;width:var(--side);padding:0;border:0;background:none;box-shadow:none;
+  transform:translateY(-50%);perspective:700px;font-family:Georgia,"Palatino Linotype",serif;color:#f1e1bc;cursor:default}
+body[data-vista="partida"] .pdeck{left:0;cursor:pointer}
+body[data-vista="partida"] .pdone{right:0}
+body[data-vista="partida"] .pdeck:disabled{cursor:default}
+.pile .stack{position:relative;display:block;width:var(--cw);height:var(--ch);transform:rotateX(28deg) rotateZ(-4deg);transform-style:preserve-3d;transition:transform .25s}
+.pdone .stack{transform:rotateX(28deg) rotateZ(5deg)}
+.pile .stack>span{position:absolute;inset:0;border-radius:var(--cr)}
+.pile .stack .back{transform:none;backface-visibility:visible}
+.pile .stack .top .face{position:absolute;inset:0}
+.pile .stack .empty{border:2px dashed rgba(241,225,188,.35);background:rgba(0,0,0,.18)}
+.pdeck:not(:disabled):hover .stack{transform:rotateX(18deg) rotateZ(-2deg) translateY(-8px)}
+.plabel{display:inline-flex;align-items:baseline;gap:6px;padding:4px 12px;border-radius:6px;font-size:15px;color:#3a2414;
+  background:linear-gradient(180deg,#f3e6c4,#dcc391);border:1px solid #7e5c30;box-shadow:0 2px 0 #5e4122,0 4px 8px rgba(0,0,0,.4)}
+.plabel b{font-size:18px;color:#8e321f;opacity:1}
+body.playing .pile{display:none}
+
+/* la mano: sin caja, las cartas apoyadas en los tablones, en abanico y con canto */
+body[data-vista="partida"] .hud .sheet.hh{background:none;border:0;box-shadow:none;padding:8px 6px 4px}
+body[data-vista="partida"] .hud .hh-head h2{font-size:24px}
+body[data-vista="partida"] .hud .hh-cards{--cw:118px;--ch:162px;perspective:1000px;perspective-origin:50% -20%;gap:0;padding:26px 30px 22px;min-height:210px;overflow:visible}
+body[data-vista="partida"] .hud .hc{margin:0 -6px;transform-style:preserve-3d;
+  transform:rotateX(24deg) rotateZ(calc(var(--o,0) * 4deg)) translateY(calc(var(--o2,0) * 4px));transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+body[data-vista="partida"] .hud .hc .face{box-shadow:0 1px 0 #e7dbbd,0 2px 0 #d3c39c,0 3px 0 #bca986,0 4px 0 #8f7a58,0 16px 18px rgba(0,0,0,.55)}
+body[data-vista="partida"] .hud .hc:hover{transform:rotateX(10deg) rotateZ(calc(var(--o,0) * 2deg)) translateY(-14px) scale(1.05);z-index:2}
+body[data-vista="partida"] .hud .hc.sel{transform:rotateX(4deg) translateY(-26px) scale(1.08);z-index:3}
+body[data-vista="partida"] .hud .hc.sel .face{box-shadow:0 0 0 3px #f6e7b8,0 0 0 6px #b8541c,0 22px 22px rgba(0,0,0,.55)}
+@media (prefers-reduced-motion:reduce){body[data-vista="partida"] .hud .hc{transition:none}}
