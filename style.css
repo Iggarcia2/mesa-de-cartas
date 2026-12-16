@@ -506,3 +506,23 @@ body[data-vista="tablero"][data-tool="del"] .pc:hover i.top{box-shadow:0 0 0 2px
 body[data-vista="tablero"] .room,body[data-vista="tablero"] .felt,body[data-vista="tablero"] .light{display:none}
 body[data-vista="tablero"] .stage{background:color-mix(in srgb,var(--b-frame) 55%,#000)}
 body[data-vista="tablero"] .board{box-shadow:0 0 0 5px var(--b-frame),0 8px 20px rgba(0,0,0,.5)}
+
+/* Tablero de facción, carteles de zona y efectos de cartas */
+.fboard{position:absolute;left:24px;top:492px;width:206px;height:118px;transform:translateZ(1px);border-radius:12px;padding:10px 12px;box-sizing:border-box;
+  background:linear-gradient(160deg,color-mix(in srgb,#c0561e 30%,var(--face)),color-mix(in srgb,#c0561e 12%,var(--face)));color:var(--ink);
+  box-shadow:inset 0 0 0 2px #c0561e,0 6px 14px rgba(0,0,0,.35);font-family:var(--card-font)}
+.fboard b{display:block;font-size:17px;color:#8a3a12}
+.fboard small{font:600 10px/1.2 Inter,sans-serif;opacity:.7;text-transform:uppercase;letter-spacing:.06em}
+.ftrack{display:flex;gap:6px;margin-top:12px}
+.ftrack i{width:22px;height:22px;border-radius:4px;border:1.5px dashed rgba(0,0,0,.35)}
+.ftrack i:first-child,.ftrack i:nth-child(2){border-style:solid;background:#c0561e;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+.zlabel{position:absolute;transform:translate(-50%,0) translateZ(1px);font:700 11px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--zone);opacity:.9}
+.zl-deck{left:120px;top:388px}
+.zl-done{left:880px;top:388px}
+body[data-board="on"] .zl-done{top:503px}
+body[data-vista="tablero"] .fboard,body[data-vista="tablero"] .zlabel{display:none}
+.card.warn .inner{box-shadow:0 0 0 3px #c0392b,0 0 18px 4px rgba(192,57,43,.7);border-radius:12px}
+.card.made .inner{box-shadow:0 0 0 2px #e0a92a;border-radius:12px}
+.card.ambush .inner{box-shadow:0 0 0 3px #fff,0 0 26px 8px rgba(255,80,40,.85);border-radius:12px}
+.battle{position:absolute;left:0;top:0;width:90px;height:70px;margin:-35px 0 0 -45px;border-radius:50%;border:3px solid rgba(255,90,50,.9);box-shadow:0 0 18px 4px rgba(255,90,50,.6),inset 0 0 14px rgba(255,90,50,.5);pointer-events:none}
+.float.info,.float.coin,.float.no{width:auto;min-width:120px;margin-left:-70px}

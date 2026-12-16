@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mesa de cartas: pruebas visuales</title>
-<meta name="claude:search" content="Mesa de pruebas para un juego de cartas: cartas animadas que se reparten, se juegan y caen sobre la mesa con rebote y sombra. Se puede cambiar la cámara entre vista cenital, tres cuartos y primera persona, y elegir entre cinco ambientaciones como paño verde, taberna de madera o mesa nocturna. Incluye un tablero de islas unidas por puentes y rutas de barco, con piezas que se mueven, dados y pista de puntos. Sirve para comparar estéticas de un juego de naipes con baraja francesa o española.">
+<meta name="claude:search" content="Mesa de pruebas para un juego de cartas: cartas animadas que se reparten, se juegan y caen sobre la mesa con rebote y sombra. Se puede cambiar la cámara entre vista cenital, tres cuartos y primera persona, y elegir entre cinco ambientaciones como paño verde, taberna de madera o mesa nocturna. Incluye un tablero de islas unidas por puentes y rutas de barco, con bajíos marcados con letras, piezas que se agregan y se mueven, dados y pista de puntos, y los movimientos de cartas de un turno: robar, gastar, fabricar y emboscar. Sirve para comparar estéticas de un juego de naipes con baraja francesa o española.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;600;700&family=Outfit:wght@500;700&family=Playfair+Display:wght@700&family=Roboto+Slab:wght@600;800&family=Rye&display=swap">
@@ -24,6 +24,8 @@
         <div class="zone zone-pile"></div>
         <div class="zone zone-deck"></div>
         <div class="zone zone-done"></div>
+        <div class="fboard"><b>Gremio del Río</b><small>Tablero de facción</small><div class="ftrack"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="zlabel zl-deck">Mazo</div><div class="zlabel zl-done">Descarte</div>
         <div class="shadows" id="shadows"></div>
         <div class="cards pieces" id="pieces"></div>
         <div class="cards" id="cards"></div>
@@ -135,7 +137,20 @@
     </div>
 
     <div class="group only-mesa only-cards">
-      <h2>Acciones</h2>
+      <h2>Turno, como en el juego</h2>
+      <div class="actions">
+        <button class="primary" id="bTurn">Turno completo</button>
+        <button id="bStart">Empezar: 3 cartas</button>
+        <button id="bDraw">Robar al final del turno</button>
+        <button id="bSpend">Gastar una carta</button>
+        <button id="bCraft">Fabricar un objeto</button>
+        <button id="bAmbush">Emboscada en combate</button>
+      </div>
+      <p class="tip">Se roba 1 más 1 por cada dos edificios del Gremio, con máximo 5 en mano. Las fabricadas quedan junto al tablero de facción.</p>
+    </div>
+
+    <div class="group only-mesa only-cards">
+      <h2>Otras animaciones</h2>
       <div class="actions">
         <button class="primary" id="bDeal">Repartir</button>
         <button id="bPlay">Jugar una carta</button>

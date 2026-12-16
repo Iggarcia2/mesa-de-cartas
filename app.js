@@ -140,11 +140,11 @@ function pileSlot(i) {
 }
 
 /* ---------- Estado ---------- */
-let cards = [], deck = [], hand = [], opp = [], pile = [], done = [];
+let cards = [], deck = [], hand = [], opp = [], pile = [], done = [], crafted = [];
 
 function setZone(c, z) {
-  for (const a of [deck, hand, opp, pile, done]) { const i = a.indexOf(c); if (i > -1) a.splice(i, 1); }
-  ({deck, hand, opp, pile, done})[z].push(c);
+  for (const a of [deck, hand, opp, pile, done, crafted]) { const i = a.indexOf(c); if (i > -1) a.splice(i, 1); }
+  ({deck, hand, opp, pile, done, crafted})[z].push(c);
   c.zone = z;
   c.el.classList.toggle('mine', z === 'hand');
   if (z !== 'hand') c.el.classList.remove('glow');
@@ -158,7 +158,7 @@ function build() {
   gsap.killTweensOf('*');
   big = Promise.resolve();
   cardsEl.innerHTML = shadowsEl.innerHTML = '';
-  cards = []; deck = []; hand = []; opp = []; pile = []; done = [];
+  cards = []; deck = []; hand = []; opp = []; pile = []; done = []; crafted = [];
   const d = DECKS[body.dataset.baraja];
   for (const s of d.suits) for (const r of d.ranks) {
     const el = document.createElement('div');
@@ -293,6 +293,121 @@ function collect() {
   return tl;
 }
 
+/* ---------- Movimientos de cartas que usa el juego ----------
+   Cada jugador empieza con 3. Al final del turno roba 1 más los extras de sus edificios,
+   con un máximo de 5 en mano. Las cartas se gastan al descarte, se fabrican (quedan junto
+   al tablero de facción) o se usan como emboscada en un combate. */
+const HAND_MAX = 5;
+function craftSlot(i) { return {x: 62 + (i % 4) * 50, y: 438 - Math.floor(i / 4) * 10, z: 2 + i * .6, rx: 0, rz: rand(-3, 3), s: .6}; }
+function tableLabel(x, y, text, cls = 'info') { float(null, text, cls, {x, y}); }
+const startGame = () => serial(() => gatherAll().then(() => {
+  const tl = gsap.timeline();
+  for (let k = 0; k < 3; k++) {
+    const a = deck[deck.length - 1]; setZone(a, 'opp');
+    const b = deck[deck.length - 1]; setZone(b, 'hand');
+  }
+  [...opp, ...hand].forEach((c, k) => {
+    const mine = c.zone === 'hand', arr = mine ? hand : opp, i = arr.indexOf(c);
+    tl.add(fly(c, mine ? handSlot(i, arr.length) : oppSlot(i, arr.length), {dur: .5, arc: 90, flip: mine, thump: false}), k * .12);
+  });
+  return tl;
+}));
+function myBuildings() { return pieces.filter(p => p.fi === GUILD && p.kind === 'bld').length; }
+// Robar al final del turno: 1 + extras, y descartar lo que pase de 5
+function drawEnd() {
+  const extra = Math.min(2, Math.floor(myBuildings() / 2)), n = 1 + extra;
+  if (deck.length < n) return Promise.resolve(tableLabel(120, 250, 'El mazo está vacío'));
+  tableLabel(120, 250, extra ? `Robás 1 + ${extra} por tus edificios` : 'Robás 1');
+  const tl = gsap.timeline();
+  for (let k = 0; k < n; k++) {
+    const c = deck[deck.length - 1];
+    setZone(c, 'hand');
+    tl.add(fly(c, handSlot(hand.length - 1, hand.length), {dur: .55, arc: 110, flip: true, thump: false}), .25 + k * .22);
+  }
+  return tl.then(() => { layoutHand(.35); return wait(.35); }).then(() => over5());
+}
+function over5() {
+  const extra = hand.length - HAND_MAX;
+  if (extra <= 0) return Promise.resolve();
+  tableLabel(500, 470, `Máximo ${HAND_MAX} en mano: descartás ${extra}`, 'no');
+  const out = hand.slice(-extra), tl = gsap.timeline();
+  out.forEach((c, k) => {
+    tl.call(() => c.el.classList.add('warn'), [], .5 + k * .15)
+      .to(c.el, {z: '+=40', y: '-=26', duration: .25, ease: 'power2.out'}, .5 + k * .15);
+  });
+  tl.call(() => {
+    out.forEach((c, k) => { c.el.classList.remove('warn'); setZone(c, 'done'); fly(c, doneSlot(done.length - 1), {dur: .55, arc: 80, flip: false, thump: k === 0}).delay(k * .1); });
+    layoutHand(.4);
+  }, [], '+=0.45');
+  return tl.then(() => wait(.7));
+}
+function pickHand(c) { if (!hand.length) { tableLabel(500, 470, 'No tenés cartas en mano', 'no'); return null; } return c || hand[Math.floor(Math.random() * hand.length)]; }
+// Gastar: la carta se muestra un momento y se va al descarte
+function spend(c) {
+  c = pickHand(c); if (!c) return Promise.resolve();
+  setZone(c, 'done'); hideHint();
+  const tl = gsap.timeline();
+  tl.to(c.el, {y: 430, z: 120, rotationX: -cam.tilt * .6, scale: 1.15, duration: .35, ease: 'power2.out'})
+    .to(c.inner, {rotationZ: 0, duration: .35}, 0)
+    .call(() => tableLabel(500, 380, 'Carta gastada'), [], .3)
+    .add(fly(c, doneSlot(done.length - 1), {dur: .6, arc: 60, flip: false}), '+=0.35');
+  layoutHand(.4);
+  return tl;
+}
+// Fabricar: la carta queda boca arriba al lado del tablero de facción, con su objeto
+function craft(c) {
+  c = pickHand(c); if (!c) return Promise.resolve();
+  setZone(c, 'crafted'); hideHint();
+  const it = ITEMS[crafted.length % ITEMS.length][0];
+  const t = craftSlot(crafted.length - 1);
+  const tl = fly(c, t, {dur: .75, arc: 130, flip: true});
+  tl.call(() => { tableLabel(t.x, t.y - 40, `Fabricaste: ${it}`, 'coin'); c.el.classList.add('made'); }, [], '>-0.05');
+  layoutHand(.4);
+  return tl;
+}
+// Emboscada: en una isla con piezas de dos facciones, la carta aparece sobre la isla y saca un guerrero rival
+function battleIsle() {
+  for (let i = 0; i < ISL.length; i++) {
+    const here = occupants(i);
+    if (here.some(p => p.fi === GUILD && p.kind === 'war') && here.some(p => p.fi !== GUILD && p.kind === 'war')) return i;
+  }
+  const foe = pieces.find(p => p.fi !== GUILD && p.kind === 'war' && p.isle < 100);
+  if (!foe) return -1;
+  makePiece(GUILD, foe.isle, 'war'); placePieces();
+  return foe.isle;
+}
+function ambush(c) {
+  if (!boardOn()) { $('#boardOn').checked = true; setBoard(true); }
+  c = pickHand(c); if (!c) return Promise.resolve();
+  const i = battleIsle(); if (i < 0) return Promise.resolve(tableLabel(500, 300, 'No hay rivales en el tablero', 'no'));
+  const I = ISL[i], x = BX + I.x, y = BY + I.y;
+  setZone(c, 'done'); hideHint();
+  const ring = document.createElement('div');
+  ring.className = 'battle';
+  piecesEl.append(ring);
+  gsap.set(ring, {x, y, z: 1, scale: .4, opacity: 0});
+  const tl = gsap.timeline();
+  tl.to(ring, {scale: 1, opacity: 1, duration: .35, ease: 'back.out(2)'})
+    .call(() => tableLabel(x, y - 30, 'Combate en ' + I.n), [], 0)
+    .add(fly(c, {x, y: y - 10, z: 150, rx: -cam.tilt * .9, rz: 0, s: 1.25}, {dur: .7, arc: 60, flip: true, thump: false}), .3)
+    .call(() => { c.el.classList.add('ambush'); tableLabel(x, y - 60, '¡Emboscada!', 'no'); snd('thump', .7); }, [], 1.05)
+    .call(() => { const foe = occupants(i).find(p => p.fi !== GUILD && p.kind === 'war'); if (foe) removePiece(foe); }, [], 1.5)
+    .call(() => c.el.classList.remove('ambush'), [], 2.1)
+    .add(fly(c, doneSlot(done.length - 1), {dur: .6, arc: 80, flip: false}), 2.1)
+    .to(ring, {opacity: 0, scale: 1.3, duration: .4, onComplete: () => ring.remove()}, 2.1);
+  layoutHand(.4);
+  return tl;
+}
+// Un turno de punta a punta: fabricar, mover, emboscar, gastar y robar
+const fullTurn = () => serial(async () => {
+  if (hand.length < 3) await startGame().then(() => wait(.4));
+  await craft(); await wait(.4);
+  if (boardOn()) { await movePiece(); await wait(.3); }
+  await ambush(); await wait(.4);
+  await spend(); await wait(.3);
+  await drawEnd();
+});
+
 const shuffleAnim = () => serial(shuffleNow);
 function shuffleNow() {
   return gatherAll().then(() => {
@@ -415,6 +530,12 @@ $('#bPlay').addEventListener('click', act(() => playCard()));
 $('#bOpp').addEventListener('click', act(() => oppPlay()));
 $('#bCollect').addEventListener('click', act(() => collect()));
 $('#bShuffle').addEventListener('click', act(() => { stopDemo(); shuffleAnim(); }));
+$('#bStart').addEventListener('click', act(() => { stopDemo(); startGame(); }));
+$('#bDraw').addEventListener('click', act(() => drawEnd()));
+$('#bSpend').addEventListener('click', act(() => spend()));
+$('#bCraft').addEventListener('click', act(() => craft()));
+$('#bAmbush').addEventListener('click', act(() => ambush()));
+$('#bTurn').addEventListener('click', act(() => { stopDemo(); fullTurn(); }));
 $('#bDemo').addEventListener('click', act(() => {
   if (demoOn) { stopDemo(); return; }
   demoOn = true; $('#bDemo').setAttribute('aria-pressed', 'true');
@@ -691,7 +812,7 @@ function float(p, text, cls, at) {
   const el = document.createElement('div');
   el.className = 'float ' + cls;
   el.textContent = text;
-  piecesEl.append(el);
+  (body.dataset.vista === 'tablero' ? piecesEl : cardsEl).append(el);
   const x = at ? at.x : gsap.getProperty(p.el, 'x'), y = at ? at.y : gsap.getProperty(p.el, 'y');
   gsap.timeline({onComplete: () => el.remove()})
     .set(el, {x, y, z: 30, rotationX: -cam.tilt * .9, opacity: 0})
