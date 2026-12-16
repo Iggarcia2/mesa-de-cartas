@@ -109,7 +109,7 @@ function goCam(tilt) {
 const view = {zoom: 1, x: 0, y: 0};
 const canPan = () => body.dataset.vista === 'tablero';
 // en la Partida, si la pantalla es ancha, el mazo y el descarte van a los costados del tablero
-const sideRoom = () => body.dataset.vista === 'partida' && stage.clientWidth >= 760 ? Math.min(220, Math.max(130, stage.clientWidth * .13)) : 0;
+const sideRoom = () => 0;
 function fitStage() {
   if (isBV()) {
     // en la Partida el tablero queda fijo: siempre entero y centrado, sin zoom ni arrastre
@@ -1219,6 +1219,9 @@ const ICO = {
   coin: '<svg class="pico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#e2b84a" stroke="#8a5f12" stroke-width="1.6"/><circle cx="12" cy="12" r="6.8" fill="none" stroke="#b5861f" stroke-width="1.2"/><path d="M12 7.5v9M9.5 10h5M9.5 14h5" stroke="#8a5f12" stroke-width="1.5" stroke-linecap="round"/></svg>'
 };
 const hudHand = $('#hhCards'), hudInfo = $('#hudInfo');
+const panL = $('#panL'), panR = $('#panR');
+const sideQ = matchMedia('(min-width: 1400px)');
+sideQ.addEventListener?.('change', () => { if (isPartida()) { renderInfo(); requestAnimationFrame(fitStage); } });
 const isPartida = () => body.dataset.vista === 'partida';
 const facIcon = f => `<svg viewBox="0 0 40 40" class="ficon" style="--k:${f.c}">${SHAPE[f.sh]}</svg>`;
 const onBoard = (fi, kind = 'war') => pieces.filter(p => p.fi === fi && p.kind === kind).length;
@@ -1246,6 +1249,7 @@ function renderInfo() {
   const madeTitles = crafted.map(c => (c.inner.querySelector('.ttl') || {}).textContent).filter(Boolean);
   const actsHTML = `<div class="acts" aria-label="Acciones que quedan">${[0, 1, 2].map(i => `<i class="${i < G.acts ? 'on' : ''}"></i>`).join('')}<span>${G.acts} de 3 acciones</span></div>`;
   const nextLabel = G.phase === 2 ? 'Robar y terminar turno' : 'Siguiente fase';
+  const side = sideQ.matches;   // pantalla ancha: los paneles van a los costados, sin scroll
   // resumen compacto, siempre visible
   const summary = `
   <div class="sheet sumbar">
@@ -1264,9 +1268,9 @@ function renderInfo() {
       <span class="ico">${ICO.chest}<b>${deck.length}</b> mazo</span><span><b>${done.length}</b> descarte</span><span><b>${free.reduce((a, t) => a + t[1], 0)}</b> puntos en juego</span>
     </div>
     <div class="sb sb-opps">${FACS.map((f, i) => i === GUILD ? '' : `<span class="ro" style="--k:${f.c}" title="${f.n}">${facIcon(f)}<b>${scoreOf(i)}</b><span class="hand">${handOf(i)}</span><span class="nobj">${itemsOf(i).length} obj.</span></span>`).join('')}</div>
-    <button class="btn more" id="hMore" aria-expanded="${G.open}">${G.open ? 'Ver menos' : 'Ver todo'}<i class="chev"></i></button>
+    ${side ? '' : `<button class="btn more" id="hMore" aria-expanded="${G.open}">${G.open ? 'Ver menos' : 'Ver todo'}<i class="chev"></i></button>`}
   </div>`;
-  hudInfo.innerHTML = summary + (G.open ? `<div class="grid">
+  const A = `
   <article class="sheet fpanel" style="--k:${me.c}">
     <h2 class="ph">${facIcon(me)}${me.n}<span class="pts">${ICO.coin}${scoreOf(GUILD)} <small>puntos</small></span></h2>
     <h3>Progreso</h3>
@@ -1275,22 +1279,22 @@ function renderInfo() {
     <h3>Puestos</h3>
     <div class="posts">${POSTS.map((p, i) => `<div class="puesto${G.posts[i] ? ' taken' : ''}" data-post="${i}" role="button" tabindex="0" style="--p:${p[1]}"><b>${p[0]}</b><span>${G.posts[i] ? 'ocupado' : 'disponible'}</span></div>`).join('')}</div>
     <div class="stats"><div><b>${G.leaders}</b><small>Líderes</small></div><div><b>${Math.max(0, 25 - war)}</b><small>En reserva</small></div><div><b>${G.follow}</b><small>Seguidores</small></div></div>
-  </article>
-
+  </article>`;
+  const B = `
   <article class="sheet tsum">
     <h2 class="ph">Mesa</h2>
     <div class="stats four"><div><b>${deck.length}</b><small>Cartas en el mazo</small></div><div><b>${done.length}</b><small>Descarte</small></div><div><b>${G.round}</b><small>Ronda</small></div><div><b>${free.reduce((a, t) => a + t[1], 0)}</b><small>Puntos en juego</small></div></div>
-    <h3>Turno de ${me.n}</h3>
+${side ? '' : `    <h3>Turno de ${me.n}</h3>
     <ol class="phases">${PHASES.map((p, i) => `<li class="${i === G.phase ? 'on' : i < G.phase ? 'past' : ''}">${p.n}</li>`).join('')}</ol>
     <p class="sub">${ph.t}</p>
     <div class="turnrow">
       ${G.phase === 1 ? actsHTML : '<span></span>'}
       <button class="btn primary" data-next>${ICO.wheel}${nextLabel}</button>
-    </div>
+    </div>`}
     <table><thead><tr><th>Facción</th><th>Puntos</th><th>En mano</th><th>Objetos</th></tr></thead>
       <tbody>${FACS.map((f, i) => `<tr${i === GUILD ? ' class="me"' : ''}><td><i class="dot" style="--k:${f.c}"></i>${f.n}${i === GUILD ? ' <small>(vos)</small>' : ''}</td><td>${scoreOf(i)}</td><td>${handOf(i)}</td><td>${itemsOf(i).join(', ') || 'ninguno'}</td></tr>`).join('')}</tbody></table>
-  </article>
-
+  </article>`;
+  const C = `
   <article class="sheet tsum">
     <h2 class="ph">En juego</h2>
     <div class="inplay">${FACS.map((f, i) => {
@@ -1301,7 +1305,10 @@ function renderInfo() {
     <div class="chips">${free.length ? free.map(t => `<span>${t[0]} <b>${t[1]}</b></span>`).join('') : '<span>Ya se fabricaron todos</span>'}</div>
     <h3>Tus piezas</h3>
     <div class="stats"><div><b>${war}</b><small>Guerreros en el tablero</small></div><div><b>${onBoard(GUILD, 'bld')}</b><small>Edificios</small></div><div><b>${onBoard(GUILD, 'tok')}</b><small>Fichas</small></div></div>
-  </article></div>` : '');
+  </article>`;
+  hudInfo.innerHTML = summary + (!side && G.open ? `<div class="grid">${A}${B}${C}</div>` : '');
+  panL.innerHTML = side ? A + C : '';
+  panR.innerHTML = side ? B : '';
 }
 
 // mazo y descarte como pilas de cartas a los costados del tablero
@@ -1345,7 +1352,7 @@ const useAct = () => { if (G.phase === 1 && G.acts) G.acts--; };
 $('#hCraft').addEventListener('click', act(() => { const c = selCard(); serial(() => craft(c)); }));
 $('#hSpend').addEventListener('click', act(() => { const c = selCard(); serial(() => spend(c)); useAct(); renderInfo(); }));
 $('#hDraw').addEventListener('click', act(() => serial(() => drawEnd())));
-hudInfo.addEventListener('click', e => {
+const onInfo = e => {
   if (e.target.closest('#hMore')) { audio(); snd('flick', .5); G.open = !G.open; renderInfo(); return; }
   if (e.target.closest('[data-next]')) {
     audio(); snd('flick', .5);
@@ -1356,8 +1363,11 @@ hudInfo.addEventListener('click', e => {
   if (s) { audio(); snd('flick', .5); G.prog = +s.dataset.p; useAct(); renderInfo(); return; }
   const p = e.target.closest('.puesto');
   if (p) { audio(); const i = +p.dataset.post; G.posts[i] = !G.posts[i]; G.leaders = G.posts.filter(Boolean).length; G.follow = G.leaders * 2; renderInfo(); }
+};
+[hudInfo, panL, panR].forEach(el => {
+  el.addEventListener('click', onInfo);
+  el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.puesto')) { e.preventDefault(); e.target.click(); } });
 });
-hudInfo.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.puesto')) { e.preventDefault(); e.target.click(); } });
 
 /* ---------- Inicio ---------- */
 build();

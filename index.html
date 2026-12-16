@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;600;700&family=Outfit:wght@500;700&family=Playfair+Display:wght@700&family=Roboto+Slab:wght@600;800&family=Rye&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body data-board="on" data-amb="clasico" data-baraja="propia" data-forma="propia" data-ui="ios" data-vista="mesa">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -38,8 +38,6 @@
       <svg class="ic-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
       <span>En juego</span>
     </button>
-    <button class="pile pdeck" id="pDeck" type="button" aria-label="Mazo: robar una carta"><span class="stack"></span><span class="plabel">Mazo <b class="pcount"></b></span></button>
-    <div class="pile pdone" id="pDone" aria-label="Descarte"><span class="stack"></span><span class="plabel">Descarte <b class="pcount"></b></span></div>
   </section>
 
   <section class="hud hud-hand screens" aria-label="Tu mano">
@@ -54,6 +52,14 @@
     </div>
   </section>
   <section class="hud hud-info screens" id="hudInfo" aria-label="Información para jugar"></section>
+  <aside class="hud side side-l screens" aria-label="Mazo y tu facción">
+    <button class="pile pdeck" id="pDeck" type="button" aria-label="Mazo: robar una carta"><span class="stack"></span><span class="plabel">Mazo <b class="pcount"></b></span></button>
+    <div class="side-panels" id="panL"></div>
+  </aside>
+  <aside class="hud side side-r screens" aria-label="Descarte y mesa">
+    <div class="pile pdone" id="pDone" aria-label="Descarte"><span class="stack"></span><span class="plabel">Descarte <b class="pcount"></b></span></div>
+    <div class="side-panels" id="panR"></div>
+  </aside>
 
   <section class="screens" id="screens" aria-label="Pantallas de la interfaz"></section>
 
@@ -191,6 +197,6 @@
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

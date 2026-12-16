@@ -768,3 +768,42 @@ body[data-vista="partida"] .hud .hc:hover{transform:rotateX(10deg) rotateZ(calc(
 body[data-vista="partida"] .hud .hc.sel{transform:rotateX(4deg) translateY(-26px) scale(1.08);z-index:3}
 body[data-vista="partida"] .hud .hc.sel .face{box-shadow:0 0 0 3px #f6e7b8,0 0 0 6px #b8541c,0 22px 22px rgba(0,0,0,.55)}
 @media (prefers-reduced-motion:reduce){body[data-vista="partida"] .hud .hc{transition:none}}
+
+/* columnas a los costados: a la izquierda el mazo, a la derecha el descarte;
+   en pantallas anchas, debajo van los paneles completos y todo entra sin scroll */
+.hud.side{display:none}
+@media (min-width:900px){
+  body[data-vista="partida"] .app{grid-template-columns:170px minmax(0,1fr) 170px;grid-template-areas:"left board right" "left hand right" "left info right"}
+  body[data-vista="partida"] .hud.side{display:flex;flex-direction:column;align-items:stretch;gap:14px;min-width:0;min-height:0}
+  .side-l{grid-area:left}
+  .side-r{grid-area:right}
+  body[data-vista="partida"] .side .pile{--pw:112px;position:static;transform:none;width:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0 8px}
+  body[data-vista="partida"] .side-r .pile{padding-top:18px}
+}
+.side-panels{display:flex;flex-direction:column;gap:12px}
+.side-panels:empty{display:none}
+@media (min-width:1400px){
+  body[data-vista="partida"] .app{grid-template-columns:clamp(320px,21vw,420px) minmax(0,1fr) clamp(320px,21vw,420px);grid-template-rows:minmax(0,1fr) auto auto;
+    height:100vh;height:100dvh;min-height:0;overflow:hidden;padding:10px 12px 10px;gap:10px 14px}
+  body[data-vista="partida"] .stage,body.overlay[data-vista="partida"] .stage{min-height:0}
+  body[data-vista="partida"] .hud.side{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 2px 6px}
+  body[data-vista="partida"] .side .pile{--pw:84px;flex-direction:row;justify-content:center;gap:18px;padding:6px 0 10px}
+  body[data-vista="partida"] .hud .hh-cards{min-height:190px;padding:20px 30px 14px}
+  body[data-vista="partida"] .hud .sheet.hh{padding:2px 6px 0}
+  /* paneles más compactos */
+  .side .sheet{padding:12px 14px 14px}
+  body[data-vista="partida"] .side .sheet h2{font-size:19px}
+  .side .sheet h3{margin:10px 0 6px;font-size:14px}
+  .side .sub{font-size:12px;margin:4px 0}
+  .side .track{gap:4px}
+  .side .stats b{font-size:19px}
+  .side .stats small{font-size:11px}
+  .side .stats>div{padding:6px 4px}
+  .side .posts .puesto{padding:6px 4px}
+  .side table{font-size:13px}
+  .side table td,.side table th{padding:5px 6px}
+  .side .inplay{gap:8px}
+}
+body[data-vista="partida"] .hud .pile,body[data-vista="partida"] .hud .pile:hover,body[data-vista="partida"] .hud .pile:active{background:none;border:0;box-shadow:none;transform:none}
+body[data-vista="partida"] .hud table,body[data-vista="partida"] .hud thead,body[data-vista="partida"] .hud tbody,body[data-vista="partida"] .hud tr,body[data-vista="partida"] .hud th,body[data-vista="partida"] .hud td{background:transparent;box-shadow:none}
+body[data-vista="partida"] .hud table{border:0}
