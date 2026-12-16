@@ -1,0 +1,142 @@
+/* El Valle de los Juncos · estilo libro de cuentos: papel crema, colores de acuarela planos y tinta marrón */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.45 "Iowan Old Style","Palatino Linotype",Georgia,serif;color:#3b2a1a;
+  background:#e9dcbc radial-gradient(ellipse at 50% 0,#f4ead0,#e3d2a8 70%,#d6c294);overflow-x:hidden}
+button{font:inherit;color:inherit}
+
+.paper{display:grid;gap:12px 16px;padding:12px 16px 14px;min-height:100vh;
+  grid-template-columns:minmax(280px,360px) minmax(0,1fr) minmax(280px,360px);
+  grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-areas:"top top top" "left map right" "left hand right"}
+@media (min-width:1400px){.paper{height:100vh;height:100dvh;overflow:hidden}}
+.top{grid-area:top;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.title h1{margin:0;font-size:30px;letter-spacing:.3px;color:#4a2e14;font-weight:700}
+.title p{margin:0;font-size:14px;color:#6d5232}
+.turn{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.turn .phase{font-size:14px;color:#6d5232;margin:0 6px}
+.turn .ph{padding:4px 12px;border-radius:999px;border:1.5px solid #8a6a44;font-size:14px;background:#f6ecd2}
+.turn .ph.on{opacity:.55;text-decoration:line-through}
+.turn .ph.cur{background:#4a2e14;color:#f6ecd2;border-color:#4a2e14}
+
+/* columnas con tableros */
+.col{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:2px}
+.col-l{grid-area:left}.col-r{grid-area:right}
+
+.fboard{position:relative;background:#fbf4e1;border:2px solid #3b2a1a;border-radius:14px;padding:12px 14px 12px;
+  box-shadow:3px 4px 0 rgba(59,42,26,.18);background-image:linear-gradient(180deg,var(--fl) 0,var(--fl) 62px,#fbf4e1 62px)}
+.fboard.active{box-shadow:0 0 0 3px #fbf4e1,0 0 0 6px var(--fc),3px 6px 0 rgba(59,42,26,.25)}
+.fboard header{display:flex;align-items:center;gap:10px;margin:-2px 0 10px}
+.fboard .portrait{width:52px;height:52px;flex:none}
+.fboard h3{margin:0;font-size:19px;line-height:1.1;color:var(--fd)}
+.fboard .who{font-size:13px;font-style:italic;color:#6d5232}
+.fboard .pts{margin-left:auto;text-align:center;font-size:24px;font-weight:700;color:var(--fd);line-height:1}
+.fboard .pts small{display:block;font-size:11px;font-weight:400;color:#6d5232}
+.fboard .lead{margin:0 0 8px;font-size:14px}
+.fboard h4{margin:10px 0 5px;font-size:14px;color:var(--fd)}
+.fboard h4 small{font-weight:400;color:#7b6040;font-style:italic}
+.trk{display:flex;gap:5px;flex-wrap:wrap}
+.trk span{width:38px;height:46px;border:1.5px dashed #a68a63;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 0 2px;background:rgba(255,255,255,.45)}
+.trk span.used{border-style:solid;border-color:var(--fc);background:color-mix(in srgb,var(--fl) 60%,transparent)}
+.trk .mini{width:26px;height:26px}
+.trk b{font-size:12px;color:var(--fd)}
+.note{margin:8px 0 0;font-size:13px;padding:6px 9px;border-left:3px solid var(--fc);background:rgba(255,255,255,.5);border-radius:0 6px 6px 0}
+.phases{margin-top:10px;display:grid;gap:4px}
+.phases p{margin:0;font-size:13px;padding:4px 8px;border-radius:6px;background:rgba(59,42,26,.05)}
+.phases b{display:inline-block;min-width:58px;color:var(--fd)}
+.reserve{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px}
+.reserve .mini{width:26px;height:30px}
+.reserve b{font-size:18px}
+.bag{display:flex;gap:6px;flex-wrap:wrap}
+.item{display:flex;flex-direction:column;align-items:center;width:46px;padding:4px 0;border:1.5px solid #3b2a1a;border-radius:8px;background:#fffaf0}
+.item svg{width:26px;height:26px;stroke:#3b2a1a;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+.item small{font-size:10px}
+.item.spent{opacity:.45;transform:rotate(-8deg)}
+.quests{display:grid;gap:5px}
+.quests span{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:5px 9px;border-radius:7px;border:1.5px solid #3b2a1a;border-left:7px solid var(--q);background:#fffaf0}
+.quests small{color:#7b6040;font-style:italic}
+
+/* mapa */
+.mapwrap{grid-area:map;min-height:0;display:flex;align-items:center;justify-content:center}
+.frame{width:100%;max-height:100%;aspect-ratio:1000/700;padding:10px;border-radius:24px;background:#6b4a2b;
+  box-shadow:inset 0 0 0 3px #3b2a1a,inset 0 0 0 7px #8a6440,0 6px 0 rgba(59,42,26,.25)}
+@media (min-width:1400px){.frame{width:auto;height:100%}}
+#map{display:block;width:100%;height:100%;border-radius:16px}
+#map .tint{fill:#b9c07a;opacity:.35}
+#map .riverbank{fill:none;stroke:#3b2a1a;stroke-linecap:round;stroke-linejoin:round;color:#3b2a1a}
+#map .river{fill:none;stroke:#7fb6d6;stroke-linecap:round;stroke-linejoin:round}
+#map .ripple{fill:none;stroke:#fff;stroke-opacity:.55;stroke-dasharray:6 26;stroke-linecap:round;stroke-width:2!important}
+#map .pond{fill:#7fb6d6}
+#map .lily{fill:#7fae55;stroke:#3b2a1a;stroke-width:1.2}
+#map .trail{fill:none;stroke:#e8cf98;stroke-width:15;stroke-linecap:round}
+#map .trail-dots{fill:none;stroke:#8a6440;stroke-width:2.4;stroke-dasharray:1 9;stroke-linecap:round}
+#map .tshadow{fill:rgba(59,42,26,.18)}
+#map .crown{stroke:#3b2a1a;stroke-width:1.6}
+#map .crown.c0{fill:#5f8f3e}#map .crown.c1{fill:#6e9c47}#map .crown.c2{fill:#557f37}
+#map .crown-hi{fill:#9cc46a;opacity:.6}
+#map .pine{fill:#3f6a3a;stroke:#3b2a1a;stroke-width:1.6;stroke-linejoin:round}
+#map .tuft{stroke:#7a8a3a;stroke-width:1.5;stroke-linecap:round;fill:none}
+#map .flower.f0{fill:#f2f0e4}#map .flower.f1{fill:#e6b93a}#map .flower.f2{fill:#d98aa0}
+#map .flower{stroke:#3b2a1a;stroke-width:.8}
+#map .cl-shadow{fill:rgba(59,42,26,.22)}
+#map .cl-ground{fill:#f3e7c4;stroke:#3b2a1a;stroke-width:2.6}
+#map .cl-ring{fill:none;stroke-width:3;stroke-dasharray:2 6;stroke-linecap:round;opacity:.7}
+#map .badge circle{stroke:#3b2a1a;stroke-width:2}
+#map .sicon path,#map .sicon circle{fill:#fffaf0;stroke:#3b2a1a;stroke-width:1.2}
+#map .sicon .vein{fill:none}
+#map .slot{fill:#fffaf0;stroke:#3b2a1a;stroke-width:1.8;stroke-dasharray:3 2.5}
+#map .ruin path{fill:#a7a294;stroke:#3b2a1a;stroke-width:1.8;stroke-linejoin:round}
+#map .ruin .ruin-l{fill:none;stroke-width:1.1}
+#map .ribbon path{fill:#fbf4e1;stroke:#3b2a1a;stroke-width:2;stroke-linejoin:round}
+#map .ribbon text{font:700 15px/1 "Iowan Old Style","Palatino Linotype",Georgia,serif;text-anchor:middle;fill:#3b2a1a}
+#map .clear{cursor:pointer}
+#map .clear:hover .cl-ground{fill:#fff5d6}
+#map .rim{fill:none;stroke:#3b2a1a;stroke-width:3}
+#map .key rect{fill:#fbf4e1;stroke:#3b2a1a;stroke-width:1.6}
+#map .key text{font:600 14px/1 Georgia,serif;fill:#3b2a1a}
+
+/* piezas: la tinta se hereda del grupo, así cada detalle puede pedir otro trazo */
+.ink,.pc,.ticon{stroke:#3b2a1a;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.pshadow{fill:rgba(59,42,26,.3);stroke:none}
+.tile>rect,.tile>circle{stroke:#3b2a1a;stroke-width:1.8}
+.tile>.tile-edge{stroke:none}
+.ticon{stroke-width:1.3}
+#map .die{fill:#fffaf0;stroke:#3b2a1a;stroke-width:1.8}
+#map .dice circle{fill:#3b2a1a}
+
+/* pista */
+#map .leaf{fill:#e7efc8;stroke:#3b2a1a;stroke-width:1.5}
+#map .five .leaf{fill:#bcd48a}
+#map .track text{font:700 11px/1 Georgia,serif;text-anchor:middle;fill:#3b2a1a}
+#map .score{stroke:#3b2a1a;stroke-width:1.8}
+
+/* mano */
+.hand{grid-area:hand;display:grid;grid-template-columns:minmax(150px,220px) 1fr auto;align-items:center;gap:14px}
+.hand-head h2{margin:0;font-size:22px;color:#4a2e14}
+.hand-head p{margin:4px 0 0;font-size:13px;color:#6d5232}
+.cards{display:flex;justify-content:center;padding:10px 8px 2px;perspective:1100px}
+.card{--w:122px;position:relative;width:var(--w);height:156px;margin:0 -2px;padding:0;border:2px solid #3b2a1a;border-radius:12px;
+  background:#fbf4e1;cursor:pointer;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;
+  box-shadow:0 2px 0 #d8c49a,0 4px 0 #b89a6a,0 10px 14px rgba(59,42,26,.3);
+  transform:rotateX(18deg) rotate(calc(var(--o) * 4deg)) translateY(calc(var(--o2) * 4px));transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+.card:hover{transform:rotateX(6deg) translateY(-14px) scale(1.06);z-index:2}
+.cbar{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;padding:4px 0;background:var(--sc);color:#fffaf0;font-size:12px;font-weight:700;border-bottom:2px solid #3b2a1a}
+.csuit{width:15px;height:15px}
+.csuit path,.csuit circle{fill:#fffaf0;stroke:#3b2a1a;stroke-width:1.4}
+.csuit .vein{fill:none}
+.cname{font-weight:700;font-size:13.5px;line-height:1.15;padding:5px 6px 0;min-height:34px}
+.cart{width:60px;height:46px;margin:1px 0}
+.cart path,.cart circle,.cart rect{stroke:#3b2a1a;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.card{white-space:normal}
+.ctext{display:block;width:100%;font-size:11px;line-height:1.2;padding:0 8px;color:#5a4128}
+.cpts{position:absolute;right:6px;top:76px;font-size:12px;font-weight:700;background:var(--sc);color:#fffaf0;border:1.5px solid #3b2a1a;border-radius:999px;padding:1px 7px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.act{padding:9px 16px;border-radius:10px;border:2px solid #3b2a1a;background:#fbf4e1;cursor:pointer;font-weight:700;box-shadow:0 3px 0 #3b2a1a}
+.act:active{transform:translateY(2px);box-shadow:0 1px 0 #3b2a1a}
+.act.primary{background:#c0702e;color:#fffaf0}
+
+@media (max-width:1100px){
+  .paper{grid-template-columns:1fr;grid-template-areas:"top" "map" "hand" "left" "right"}
+  .hand{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}

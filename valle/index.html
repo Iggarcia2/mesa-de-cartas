@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>El Valle de los Juncos · prototipo visual</title>
+<link rel="stylesheet" href="valle.css?v=1">
+</head>
+<body>
+<div class="paper">
+  <header class="top">
+    <div class="title">
+      <h1>El Valle de los Juncos</h1>
+      <p>Cuatro familias del valle se disputan los claros. Prototipo visual: así se vería el juego.</p>
+    </div>
+    <div class="turn" id="turn"></div>
+  </header>
+
+  <aside class="col col-l" id="colL"></aside>
+  <main class="mapwrap">
+    <div class="frame"><svg id="map" viewBox="0 0 1000 700" aria-label="Mapa del Valle de los Juncos"></svg></div>
+  </main>
+  <aside class="col col-r" id="colR"></aside>
+
+  <section class="hand" aria-label="Tu mano">
+    <div class="hand-head"><h2>Tu mano</h2><p>Jugás con el Gremio del Dique. Las cartas se usan para construir, mover y fabricar objetos.</p></div>
+    <div class="cards" id="hand"></div>
+    <div class="acts">
+      <button class="act primary">Construir</button>
+      <button class="act">Marchar</button>
+      <button class="act">Batallar</button>
+      <button class="act">Fabricar</button>
+    </div>
+  </section>
+</div>
+<script src="valle.js?v=1"></script>
+</body>
+</html>
