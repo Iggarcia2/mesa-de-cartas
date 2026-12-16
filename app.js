@@ -115,10 +115,11 @@ function fitStage() {
     // en la Partida el tablero queda fijo: siempre entero y centrado, sin zoom ni arrastre
     const v = canPan() ? view : {zoom: .93, x: 0, y: 0};
     const side = sideRoom();
-    const s = Math.min((stage.clientWidth - 2 * side) / 556, stage.clientHeight / (356 + cam.tilt * 1.6)) * v.zoom;
+    const s = Math.min((stage.clientWidth - 2 * side) / 556, stage.clientHeight / 356) * v.zoom;
     stage.style.setProperty('--side', side + 'px');
-    fit.style.transform = `translate3d(${v.x}px,${v.y + 10 * s}px,0) scale3d(${s},${s},${s})`;
-    stage.style.perspective = (1100 * s / v.zoom) + 'px';
+    // transformación plana (2D): el navegador dibuja el tablero a la resolución real y queda nítido
+    fit.style.transform = `translate(${v.x}px,${v.y + 10 * s}px) scale(${s})`;
+    stage.style.perspective = 'none';
     return;
   }
   const s = Math.min(stage.clientWidth / 1100, stage.clientHeight / 760);
@@ -614,20 +615,20 @@ function boardSVG() {
     } else {
       // puente de tablas con dos sogas y sombra en el agua
       const px = -uy * 4.2, py = ux * 4.2;
-      links += `<line class="bsh-line" x1="${x1 + 3}" y1="${y1 + 5}" x2="${x2 + 3}" y2="${y2 + 5}"/>` +
-        `<line class="bridge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>` +
+      links += `<line class="bsh-line" x1="${x1 + 2}" y1="${y1 + 3.5}" x2="${x2 + 2}" y2="${y2 + 3.5}"/>` +
+        `<line class="bridge-edge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/><line class="bridge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>` +
         `<line class="rope" x1="${x1 + px}" y1="${y1 + py}" x2="${x2 + px}" y2="${y2 + py}"/><line class="rope" x1="${x1 - px}" y1="${y1 - py}" x2="${x2 - px}" y2="${y2 - py}"/>` +
         `<circle class="post" cx="${x1 + px}" cy="${y1 + py}" r="1.6"/><circle class="post" cx="${x1 - px}" cy="${y1 - py}" r="1.6"/><circle class="post" cx="${x2 + px}" cy="${y2 + py}" r="1.6"/><circle class="post" cx="${x2 - px}" cy="${y2 - py}" r="1.6"/>`;
     }
   });
   ISL.forEach((I, i) => {
     const shape = blob(I.x, I.y, I.r, seeded(i + 11)), inner = blob(I.x - 2, I.y - 3, I.r, seeded(i + 11), .78), core = blob(I.x - 3, I.y - 4, I.r, seeded(i + 41), .45);
-    water += `<path class="shallow" d="${blob(I.x, I.y, I.r, seeded(i + 11), 1.42)}"/><path class="reef" d="${blob(I.x, I.y, I.r, seeded(i + 11), 1.14)}"/>`;
+    water += `<path class="shallow" d="${blob(I.x, I.y, I.r, seeded(i + 11), 1.38)}"/><path class="reef" d="${blob(I.x, I.y, I.r, seeded(i + 11), 1.17)}"/><path class="surf" d="${blob(I.x, I.y, I.r, seeded(i + 11), 1.09)}"/>`;
     shadows += `<path d="${shape}" transform="translate(4 6)"/>`;
     let deco = '';
     for (let t = 0; t < 5; t++) {
       const a = rnd() * Math.PI * 2, d = I.r * (.5 + rnd() * .28), x = I.x + Math.cos(a) * d * 1.1, y = I.y + Math.sin(a) * d * .8, r = 3.5 + rnd() * 2.8;
-      deco += `<circle class="tsh" cx="${(x + 1.6).toFixed(1)}" cy="${(y + 2.2).toFixed(1)}" r="${r.toFixed(1)}"/><circle class="tree" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>`;
+      deco += `<circle class="tsh" cx="${(x + 1.4).toFixed(1)}" cy="${(y + 1.9).toFixed(1)}" r="${r.toFixed(1)}"/><circle class="tree" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/><circle class="thi" cx="${(x - r * .32).toFixed(1)}" cy="${(y - r * .34).toFixed(1)}" r="${(r * .32).toFixed(1)}"/>`;
     }
     for (let t = 0; t < 3; t++) { const a = rnd() * Math.PI * 2, d = I.r * (.75 + rnd() * .15); deco += `<ellipse class="rock" cx="${(I.x + Math.cos(a) * d * 1.12).toFixed(1)}" cy="${(I.y + Math.sin(a) * d * .88).toFixed(1)}" rx="${(1.6 + rnd() * 1.6).toFixed(1)}" ry="${(1.2 + rnd()).toFixed(1)}"/>`; }
     let slots = '';
@@ -635,8 +636,8 @@ function boardSVG() {
       const sx = I.x - (I.s * 13 - 3) / 2 + k * 13;
       slots += `<rect class="slot-b" data-k="${k}" x="${sx}" y="${I.y - 16}" width="10" height="10" rx="2"/>`;
     }
-    const su = SUITS[i % 3];
-    isl += `<g class="isle" data-i="${i}"><path class="beach" d="${shape}"/><path class="wet" d="${shape}"/><path class="grass" d="${inner}"/><path class="hill" d="${core}"/><path class="grain" d="${inner}"/>${deco}${slots}<text x="${I.x}" y="${I.y + I.r * .62}">${I.n}</text>` +
+    const su = SUITS[i % 3], ty = I.y + I.r * .66, tw = I.n.length * 5.1 + 12;
+    isl += `<g class="isle" data-i="${i}"><path class="beach" d="${shape}"/><path class="wet" d="${shape}"/><path class="grass" d="${inner}"/><path class="hill" d="${core}"/><path class="coast" d="${shape}"/>${deco}${slots}<g class="nm"><rect x="${(I.x - tw / 2).toFixed(1)}" y="${(ty - 8.6).toFixed(1)}" width="${tw.toFixed(1)}" height="12" rx="2.5"/><text x="${I.x}" y="${ty.toFixed(1)}">${I.n}</text></g>` +
       `<g class="suit"><circle cx="${I.x - I.r * .95}" cy="${I.y - I.r * .55}" r="7.5" style="fill:${su[1]}"/><text x="${I.x - I.r * .95}" y="${I.y - I.r * .55 + 3.2}">${su[0][0].toUpperCase()}</text></g></g>`;
   });
   // pista de puntos de 0 a 30: abajo de izquierda a derecha y sube por el borde derecho
@@ -663,24 +664,24 @@ function boardSVG() {
         <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.9 .55"/>
         <feComposite in2="SourceGraphic" operator="in"/>
       </filter>
-      <pattern id="waves" width="34" height="14" patternUnits="userSpaceOnUse"><path d="M0 8q8.5-6 17 0t17 0" class="wave"/></pattern>
+      <pattern id="waves" width="46" height="26" patternUnits="userSpaceOnUse"><path d="M3 9q5-4 10 0t10 0" class="wave"/><path d="M26 22q5-4 10 0t10 0" class="wave"/></pattern>
+      <pattern id="waves2" width="62" height="38" patternUnits="userSpaceOnUse" patternTransform="translate(17 11)"><path d="M4 14q4-3 8 0" class="wave w2"/><path d="M36 32q4-3 8 0" class="wave w2"/></pattern>
     </defs>
     <rect class="sea" width="540" height="340" rx="14"/>
-    <rect width="540" height="340" rx="14" filter="url(#fCaustic)" class="caustic"/>
     <rect width="540" height="340" rx="14" fill="url(#waves)"/>
-    <g class="shallows" filter="url(#fBlur6)">${water}</g>
-    <g class="ishadow" filter="url(#fBlur3)">${shadows}</g>
-    ${REG.map((R, j) => `<path class="shoal" d="${blob(R.x, R.y, 15, seeded(j + 70))}" filter="url(#fBlur3)"/>`).join('')}
+    <rect width="540" height="340" rx="14" fill="url(#waves2)"/>
+    <g class="shallows">${water}</g>
+    <g class="ishadow">${shadows}</g>
+    ${REG.map((R, j) => `<path class="shoal" d="${blob(R.x, R.y, 15, seeded(j + 70))}"/>`).join('')}
     ${links}
     ${REG.map((R, j) => `<g class="reg" data-r="${j}"><circle class="reg-hit" cx="${R.x}" cy="${R.y}" r="17"/><path class="hex" d="M${R.x} ${R.y - 10}l8.7 5v10l-8.7 5-8.7-5v-10z"/><text x="${R.x}" y="${R.y + 3.6}">${R.l}</text></g>`).join('')}
     ${isl}
-    <rect width="540" height="340" rx="14" fill="url(#gLight)" pointer-events="none"/>
-    <rect width="540" height="340" rx="14" fill="url(#gVig)" pointer-events="none"/>
+    <rect class="rim" x="1.5" y="1.5" width="537" height="337" rx="13" pointer-events="none"/>
     ${track}
     <g class="key" transform="translate(362 2)"><rect width="172" height="18" rx="5"/>
       <line class="bridge" x1="8" y1="9" x2="26" y2="9"/><text x="31" y="12.5">puente</text>
       <path class="lane" d="M78 9h22"/><path class="route" d="M78 9h22"/><text x="105" y="12.5">ruta de barco</text></g>
-    <text class="bname" x="527" y="300" text-anchor="end">Mar de las Siete Nieblas</text></svg>`;
+    <text class="bname" x="505" y="302" text-anchor="end">Mar de las Siete Nieblas</text></svg>`;
 }
 
 /* ---------- Piezas y dados ---------- */
@@ -1062,7 +1063,7 @@ $('#vistas').addEventListener('click', e => {
       $('#tools button[data-tool="move"]').click();   // en la partida, tocar una pieza la mueve
       if (!hand.length) gsap.delayedCall(.3, startGame);
     }
-    goCam(v === 'partida' ? 0 : 22);
+    goCam(0);   // tablero y partida: siempre vista cenital
     requestAnimationFrame(fitStage); countPieces();
     return;
   }
