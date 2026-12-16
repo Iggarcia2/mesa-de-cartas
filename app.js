@@ -31,7 +31,24 @@ const SVG = {
   e: '<svg viewBox="0 0 40 40"><path d="M20 2l3.5 6v19h-7V8z" fill="#b8c9d9" stroke="#2c4f73" stroke-width="1.5"/><rect x="10" y="26" width="20" height="4" rx="2" fill="#2c6fbb"/><rect x="18" y="30" width="4" height="7" rx="1" fill="#2c6fbb"/></svg>',
   b: '<svg viewBox="0 0 40 40"><path d="M15 37L17.5 10Q17.5 3 22 3Q27.5 3 26 10L23.5 37Z" fill="#4a9a52" stroke="#1d4d24" stroke-width="1.5"/><circle cx="19.5" cy="15" r="2" fill="#1d4d24"/><circle cx="23.5" cy="24" r="2" fill="#1d4d24"/><circle cx="20.5" cy="31" r="1.6" fill="#1d4d24"/></svg>'
 };
+const SUITS = [['sol', '#c98a12'], ['luna', '#2a5597'], ['brasa', '#b8382c'], ['musgo', '#3f7d45']];
+const TITLES = ['Farol del muelle', 'Mapa roto', 'Llave antigua', 'Cuerda larga', 'Brújula', 'Pan de viaje', 'Campana', 'Escudo de roble',
+  'Carta sellada', 'Atajo', 'Emboscada', 'Mercado', 'Refugio', 'Tormenta', 'Puente', 'Hoguera', 'Torre vigía', 'Alianza secreta', 'Botín', 'Hierbas'];
+const TEXTS = ['Al jugarla, robá una carta.', 'Mové una ficha a un lugar vecino.', 'Ganás 1 punto por cada lugar que controles.',
+  'Descartala para cancelar un ataque.', 'Objeto, 2 puntos.', 'Objeto, 1 punto.', 'Mirá la mano de un rival.', 'Tu próximo movimiento es gratis.'];
 const DECKS = {
+  propia: {
+    suits: SUITS,
+    ranks: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+    face(r, s) {
+      const i = SUITS.indexOf(s) * 10 + +r, cost = i % 5 === 0 ? '?' : s[0][0].toUpperCase();
+      return `<div class="face fc" style="--k:${s[1]}">
+        <div class="band">${s[0]}</div>
+        <div class="ttl">${TITLES[i % TITLES.length]}</div>
+        <div class="txt">${TEXTS[(i * 3) % TEXTS.length]}</div>
+        <div class="cost">${cost}</div></div>`;
+    }
+  },
   francesa: {
     suits: [['s', '♠', 0], ['h', '♥', 1], ['d', '♦', 1], ['c', '♣', 0]],
     ranks: ['A', '2', '3', '4', '5', '6', '7', 'J', 'Q', 'K'],
@@ -390,6 +407,143 @@ $('#bDemo').addEventListener('click', act(() => {
   demoOn = true; $('#bDemo').setAttribute('aria-pressed', 'true');
   demoLoop(++demoId);
 }));
+
+/* =========================================================
+   Pantallas de interfaz (armar partida, facción, mesa, mano)
+   Nombres y textos de relleno.
+   ========================================================= */
+const FACS = [
+  {n: 'Gremio del Río',    c: '#c0561e', sh: 'circle',  l: 'Fácil'},
+  {n: 'Clan de la Cumbre', c: '#25508f', sh: 'tri',     l: 'Media'},
+  {n: 'Orden del Faro',    c: '#7a2a64', sh: 'diamond', l: 'Difícil'},
+  {n: 'Errante',           c: '#55604f', sh: 'pawn',    l: 'Media'}
+];
+const SHAPE = {
+  circle: '<circle cx="20" cy="20" r="14"/>', tri: '<path d="M20 5L36 34H4z"/>',
+  diamond: '<path d="M20 3L37 20 20 37 3 20z"/>', pawn: '<circle cx="20" cy="10" r="7"/><path d="M14 18h12l5 19H9z"/>'
+};
+const UIS = [
+  {id: 'plano', n: 'Plano, como hoy'}, {id: 'ios', n: 'iPhone / Mac'},
+  {id: 'mesa', n: 'Juego de mesa'}, {id: 'vidrio', n: 'Vidrio oscuro'}
+];
+const COST = [1, 1, 2, 2, 2, 3, 3, 4, 4, 5], PTS = [0, 1, 1, 2, 2, 3, 3, 4, 5, 6];
+const HEX = '<svg viewBox="0 0 40 40" class="hex"><path d="M20 3l15 8.5v17L20 37 5 28.5v-17z"/></svg>';
+const POSTS = [['norte', '#b8382c'], ['este', '#c98a12'], ['oeste', '#e0731c']];
+const ITEMS = [['Espada', 2], ['Farol', 1], ['Mapa', 2], ['Cuerda', 1], ['Brújula', 2], ['Moneda', 3]];
+const miniCard = (si, r) => `<div class="mc">${DECKS.propia.face(String(r), SUITS[si])}</div>`;
+
+$('#uis').innerHTML = UIS.map(u => `<button data-ui="${u.id}"${u.id === body.dataset.ui ? ' class="on"' : ''}>${u.n}</button>`).join('');
+
+$('#screens').innerHTML = `<div class="sc-wrap">
+  <article class="sheet setup">
+    <h2 class="big">Armar la partida</h2>
+    <h3>¿Dónde juegan?</h3>
+    <div class="segc"><span class="pill"></span><button class="opt on">Misma pantalla</button><button class="opt">Online</button></div>
+    <h3>¿Cuántos juegan?</h3>
+    <div class="segc" id="nseg"><span class="pill"></span>${[2, 3, 4].map(n => `<button class="opt${n === 2 ? ' on' : ''}" data-n="${n}">${n} jugadores</button>`).join('')}</div>
+    <h3>Facciones</h3>
+    <p class="sub" id="facCount">Una por jugador: 0 de 2.</p>
+    <div class="facs">${FACS.map(f => `<button class="fac" style="--k:${f.c}"><i class="tick">✓</i><svg viewBox="0 0 40 40">${SHAPE[f.sh]}</svg><b>${f.n}</b><small>Dificultad: ${f.l}</small></button>`).join('')}</div>
+    <button class="cta" id="start" disabled>Empezar partida</button>
+  </article>
+
+  <article class="sheet fpanel" style="--k:${FACS[2].c}">
+    <h2 class="ph">${FACS[2].n}</h2>
+    <h3>Progreso</h3>
+    <div class="track">${COST.map((c, i) => `<button class="slot${i === 0 ? ' on' : ''}"><span>${c}</span>${HEX}<b>+${PTS[i]}</b></button>`).join('')}</div>
+    <p class="sub">Arriba, lo que cuesta cada ficha; abajo, los puntos que da. Tocá una casilla para avanzar.</p>
+    <h3>Puestos</h3>
+    <div class="posts">${POSTS.map(p => `<div style="--p:${p[1]}"><b>${p[0]}</b><span>disponible</span></div>`).join('')}</div>
+    <div class="stats"><div><b>0</b><small>Líderes</small></div><div><b>10</b><small>En reserva</small></div><div><b>0</b><small>Seguidores</small></div></div>
+  </article>
+
+  <article class="sheet tsum">
+    <h2 class="ph">Mesa</h2>
+    <div class="stats"><div><b>44</b><small>Cartas en el mazo</small></div><div><b>3</b><small>Ronda</small></div><div><b>12</b><small>Puntos en juego</small></div></div>
+    <table><thead><tr><th>Facción</th><th>En mano</th><th>Objetos</th></tr></thead>
+      <tbody>${[FACS[2], FACS[1]].map(f => `<tr><td><i class="dot" style="--k:${f.c}"></i>${f.n}</td><td>3</td><td>ninguno</td></tr>`).join('')}</tbody></table>
+    <h3>En juego</h3>
+    <div class="inplay">${[FACS[2], FACS[1]].map(f => `<div style="--k:${f.c}"><b>${f.n}</b><small>Nada todavía.</small></div>`).join('')}</div>
+    <h3>Objetos sin fabricar</h3>
+    <div class="chips">${ITEMS.map(t => `<span>${t[0]} <b>${t[1]}</b></span>`).join('')}</div>
+  </article>
+
+  <article class="sheet handsheet">
+    <h2 class="ph">Tu mano</h2>
+    <div class="minihand">${miniCard(1, 2)}${miniCard(2, 4)}${miniCard(2, 7)}${miniCard(0, 5)}</div>
+    <div class="row"><button class="btn">Pasar turno</button><button class="btn primary">Jugar carta</button></div>
+  </article>
+</div>`;
+
+function placePills() {
+  document.querySelectorAll('.segc').forEach(sg => {
+    const on = sg.querySelector('.opt.on'), pill = sg.querySelector('.pill');
+    if (on) Object.assign(pill.style, {left: on.offsetLeft + 'px', top: on.offsetTop + 'px', width: on.offsetWidth + 'px', height: on.offsetHeight + 'px'});
+  });
+}
+const pillsRO = new ResizeObserver(placePills);
+pillsRO.observe($('#screens'));
+
+const facState = {max: 2};
+function facRefresh() {
+  const picked = document.querySelectorAll('.fac.on').length;
+  $('#facCount').textContent = `Una por jugador: ${picked} de ${facState.max}.`;
+  $('#start').disabled = picked !== facState.max;
+}
+$('#screens').addEventListener('click', e => {
+  const opt = e.target.closest('.opt');
+  if (opt) {
+    opt.parentElement.querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o === opt));
+    placePills();
+    if (opt.dataset.n) {
+      facState.max = +opt.dataset.n;
+      const on = [...document.querySelectorAll('.fac.on')];
+      on.slice(facState.max).forEach(f => f.classList.remove('on'));
+      facRefresh();
+    }
+    return;
+  }
+  const fac = e.target.closest('.fac');
+  if (fac) {
+    if (!fac.classList.contains('on') && document.querySelectorAll('.fac.on').length >= facState.max) {
+      gsap.fromTo(fac, {x: -6}, {x: 0, duration: .4, ease: 'elastic.out(1,0.3)'});
+      return;
+    }
+    fac.classList.toggle('on');
+    gsap.fromTo(fac.querySelector('svg'), {scale: .6, rotation: -15}, {scale: 1, rotation: 0, duration: .5, ease: 'back.out(3)'});
+    facRefresh();
+    return;
+  }
+  const slot = e.target.closest('.slot');
+  if (slot) {
+    const all = [...slot.parentElement.children], idx = all.indexOf(slot);
+    all.forEach((x, i) => { x.classList.toggle('on', i === idx); x.classList.toggle('used', i < idx); });
+    gsap.fromTo(slot.querySelector('.hex'), {y: -18, scale: 1.3}, {y: 0, scale: 1, duration: .55, ease: 'bounce.out'});
+    return;
+  }
+  const btn = e.target.closest('.cta,.btn');
+  if (btn && !btn.disabled) {
+    gsap.fromTo(btn, {scale: .94}, {scale: 1, duration: .45, ease: 'back.out(3)'});
+    if (btn.id === 'start') { const t = btn.textContent; btn.textContent = '¡Listo!'; gsap.delayedCall(1.2, () => { btn.textContent = t; }); }
+  }
+});
+
+$('#uis').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  body.dataset.ui = b.dataset.ui;
+  $('#uis').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  requestAnimationFrame(placePills);
+});
+$('#vistas').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  body.dataset.vista = b.dataset.vista;
+  $('#vistas').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  if (b.dataset.vista === 'pantallas') {
+    stopDemo();
+    requestAnimationFrame(placePills);
+    gsap.from('.sheet', {y: 30, opacity: 0, duration: .5, stagger: .08, ease: 'power2.out', clearProps: 'transform,opacity'});
+  } else fitStage();
+});
 
 /* ---------- Inicio ---------- */
 build();

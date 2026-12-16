@@ -7,10 +7,10 @@
 <meta name="claude:search" content="Mesa de pruebas para un juego de cartas: cartas animadas que se reparten, se juegan y caen sobre la mesa con rebote y sombra. Se puede cambiar la cámara entre vista cenital, tres cuartos y primera persona, y elegir entre cinco ambientaciones como paño verde, taberna de madera o mesa nocturna. Sirve para comparar estéticas de un juego de naipes con baraja francesa o española.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;600;700&family=Outfit:wght@500;700&family=Playfair+Display:wght@700&family=Rye&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;600;700&family=Outfit:wght@500;700&family=Playfair+Display:wght@700&family=Roboto+Slab:wght@600;800&family=Rye&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-amb="clasico" data-baraja="francesa" data-forma="poker">
+<body data-amb="clasico" data-baraja="propia" data-forma="propia" data-ui="ios" data-vista="mesa">
 
 <main class="app">
   <section class="stage" id="stage" aria-label="Mesa de juego">
@@ -29,6 +29,8 @@
     <p class="hint" id="hint">Tocá una carta de tu mano para jugarla</p>
   </section>
 
+  <section class="screens" id="screens" aria-label="Pantallas de la interfaz"></section>
+
   <aside class="panel">
     <header>
       <h1>Mesa de pruebas</h1>
@@ -36,6 +38,19 @@
     </header>
 
     <div class="group">
+      <h2>Qué ver</h2>
+      <div class="seg two" id="vistas">
+        <button data-vista="mesa" class="on">Mesa 3D</button>
+        <button data-vista="pantallas">Pantallas</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Estilo de interfaz</h2>
+      <div class="uis" id="uis"></div>
+    </div>
+
+    <div class="group only-mesa">
       <h2>Cámara</h2>
       <div class="seg" id="cams">
         <button data-cam="cenital" class="on">Cenital</button>
@@ -45,7 +60,7 @@
       <label class="slider">Inclinación <input type="range" id="tilt" min="0" max="68" value="0"><output id="tiltOut">0°</output></label>
     </div>
 
-    <div class="group">
+    <div class="group only-mesa">
       <h2>Ambientación</h2>
       <div class="ambs" id="ambs"></div>
     </div>
@@ -54,12 +69,14 @@
       <h2>Cartas</h2>
       <label class="select">Baraja
         <select id="baraja">
+          <option value="propia">La del juego (banda de color y costo)</option>
           <option value="francesa">Francesa (♠ ♥ ♦ ♣)</option>
           <option value="espanola">Española (oros, copas, espadas, bastos)</option>
         </select>
       </label>
       <label class="select">Forma
         <select id="forma">
+          <option value="propia">Como la de tu compañero</option>
           <option value="poker">Póker, esquinas redondeadas</option>
           <option value="espanola">Española, más alta</option>
           <option value="tarot">Tarot, alta y angosta</option>
@@ -77,7 +94,7 @@
       <label class="slider">Velocidad <input type="range" id="speed" min="0.4" max="2" step="0.1" value="1"><output id="speedOut">1×</output></label>
     </div>
 
-    <div class="group">
+    <div class="group only-mesa">
       <h2>Acciones</h2>
       <div class="actions">
         <button class="primary" id="bDeal">Repartir</button>
@@ -90,7 +107,7 @@
       <label class="check"><input type="checkbox" id="sound" checked> Sonidos</label>
     </div>
 
-    <p class="note">La forma de las cartas es provisoria: la ajustamos cuando tengamos una captura de la versión de tu compañero.</p>
+    <p class="note">La forma "como la de tu compañero" sigue sus capturas. Los nombres y textos de cartas y facciones son de relleno.</p>
   </aside>
 </main>
 

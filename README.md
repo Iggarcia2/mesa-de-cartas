@@ -6,7 +6,9 @@ Página de prueba para comparar estéticas y animaciones del juego de cartas. No
 
 - **Cámara:** vista cenital, tres cuartos y primera persona (sentado a la mesa), más una inclinación libre.
 - **Ambientaciones:** paño clásico, taberna de madera, moderno oscuro, pergamino y nocturno.
-- **Cartas:** baraja francesa o española, y cuatro formas (póker, española, tarot, casi cuadrada).
+- **Cartas:** la forma del juego (banda de color arriba, título, texto y costo en un círculo), baraja francesa o española, y varias proporciones.
+- **Pantallas:** armar la partida, panel de facción con su pista de progreso, resumen de la mesa y la mano, todas interactivas.
+- **Estilos de interfaz:** plano (como hoy), iPhone / Mac con botones en relieve, juego de mesa (papel y madera) y vidrio oscuro.
 - **Animaciones:** repartir, jugar una carta (vuela, gira y cae con rebote y sombra), el rival juega y la carta se da vuelta en el aire, recoger la baza, barajar, y una demo automática.
 - **Estilo de movimiento:** con rebote, suave, arcade o seco, y control de velocidad.
 - **Sonidos** sintetizados en el navegador, sin archivos.
@@ -22,6 +24,6 @@ Tocá una carta de tu mano para jugarla.
 
 Para verla localmente, abrí `index.html` en el navegador o serví la carpeta con cualquier servidor estático.
 
-## Pendiente
+## Nota
 
-La forma de las cartas es provisoria: falta ajustarla a la versión del compañero.
+Los nombres de cartas, facciones y objetos son de relleno, solo para ver cómo queda la estética.
